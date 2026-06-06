@@ -1,0 +1,15 @@
+{
+  "name": "@inframind/engine",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Canonical blueprint model, deterministic compiler, dependency graph, change-impact, diff, workflow simulator, exporters and demo fixtures. Shared by server and client; has no UI or database code.",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./demos": { "types": "./src/demos/index.d.ts", "default": "./src/demos/index.js" }
+  },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "zod": "^3.25.0" }
+}
