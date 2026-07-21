@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://inframind-api.onrender.com/api/:path*"
+      "destination": "https://inframind-api-bj5i.onrender.com/api/:path*"
     },
     {
       "source": "/((?!api/).*)",
