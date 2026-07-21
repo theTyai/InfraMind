@@ -71,6 +71,7 @@ export interface ActivityItem { id: string; type: string; message: string; proje
 export interface DashboardStats { totalProjects: number; validatedBlueprints: number; blueprintsWithWarnings: number; totalComponents: number; totalEndpoints: number; recentRevisions: number; }
 
 export const Auth = {
+  session: () => api<{ user: User | null; ai: { configured: boolean; model: string | null } }>("/api/auth/session"),
   me: () => api<{ user: User; ai: { configured: boolean; model: string | null } }>("/api/auth/me"),
   signin: (email: string, password: string) => api<{ user: User }>("/api/auth/signin", { method: "POST", body: { email, password } }),
   signup: (body: { email: string; password: string; displayName?: string }) => api<{ user: User }>("/api/auth/signup", { method: "POST", body }),

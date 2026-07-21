@@ -34,9 +34,16 @@ describe("auth", () => {
     assert.equal(r.body.user.email, "ada@example.com");
     assert.equal(r.body.user.passwordHash, undefined);
     assert.equal((await agent.get("/api/auth/me")).status, 200);
+    const s1 = await agent.get("/api/auth/session");
+    assert.equal(s1.status, 200);
+    assert.equal(s1.body.user.email, "ada@example.com");
     assert.equal((await agent.post("/api/auth/signup").send({ email: "ada@example.com", password: "correct-horse-1" })).status, 409);
     await agent.post("/api/auth/signout");
     assert.equal((await agent.get("/api/auth/me")).status, 401);
+    const s2 = await agent.get("/api/auth/session");
+    assert.equal(s2.status, 200);
+    assert.equal(s2.body.user, null);
+    assert.equal(s2.body.ai.model, null);
     assert.equal((await request(app).post("/api/auth/signin").send({ email: "ada@example.com", password: "wrong-pass-1" })).status, 401);
     assert.equal((await request(app).post("/api/auth/signin").send({ email: "ada@example.com", password: "correct-horse-1" })).status, 200);
   });

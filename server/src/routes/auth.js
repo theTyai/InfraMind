@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { config } from "../config.js";
 import { User, Session, PasswordReset, Project, Revision, GenerationRun, ChangeRequest, Activity } from "../models/index.js";
 import { HttpError, parse } from "../lib/http.js";
-import { REFRESH_COOKIE, clearCookies, hashToken, requireAuth, setCookies, signAccess, startSession } from "../middleware/auth.js";
+import { REFRESH_COOKIE, clearCookies, hashToken, optionalAuth, requireAuth, setCookies, signAccess, startSession } from "../middleware/auth.js";
 import { logActivity } from "../services/activity.js";
 
 const router = Router();
@@ -69,6 +69,14 @@ router.post("/signout", async (req, res) => {
   if (token) await Session.deleteOne({ tokenHash: hashToken(token) });
   clearCookies(res);
   res.json({ ok: true });
+});
+
+router.get("/session", optionalAuth, async (req, res) => {
+  const user = req.userId ? await User.findById(req.userId) : null;
+  res.json({
+    user: user ? user.toSafe() : null,
+    ai: { configured: config.aiConfigured, model: user && config.aiConfigured ? config.OPENROUTER_MODEL : null }
+  });
 });
 
 router.get("/me", requireAuth, async (req, res) => {

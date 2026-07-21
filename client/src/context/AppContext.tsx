@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const r = await Auth.me();
+      const r = await Auth.session();
       setUser(r.user);
       setAi(r.ai);
     } catch {
