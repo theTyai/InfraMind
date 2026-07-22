@@ -10,7 +10,7 @@
     "dev:client": "npm run dev --workspace client",
     "test": "npm test --workspace shared && npm test --workspace server && npm test --workspace client",
     "build": "npm run build --workspace client",
-    "typecheck": "npm run typecheck --workspace client"
+    "lint": "npm run lint --workspace client"
   },
   "engines": { "node": ">=20.10" }
 }

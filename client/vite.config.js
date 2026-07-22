@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 
-declare const process: { env: Record<string, string | undefined> };
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
@@ -19,7 +18,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    setupFiles: ["./test/setup.ts"],
+    setupFiles: ["./test/setup.js"],
     css: false
   }
 });
