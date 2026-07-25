@@ -1,115 +1,137 @@
-/* InfraMind design tokens. Dark-first; light theme overrides below. */
+/* InfraMind design tokens.
+   The interface is drafting paper: cool, quiet, ink on white.
+   The blueprint itself is a cyanotype sheet: white line on Prussian blue.
+   Yellow pencil marks what you selected; red pencil marks what is affected. */
 :root,
-[data-theme="dark"] {
-  --bg: #090b10;
-  --bg-2: #0e1118;
-  --surface: #141923;
-  --surface-2: #1a202c;
-  --sidebar: #0b0e14;
-  --overlay: rgba(5, 7, 11, 0.72);
-
-  --border: #252b36;
-  --border-subtle: #1c222d;
-  --border-strong: #323a48;
-
-  --text: #e8ecf3;
-  --text-2: #9aa4b2;
-  --text-3: #687386;
-  --text-inverse: #090b10;
-
-  --accent: #6c8cff;
-  --accent-hover: #8099ff;
-  --accent-soft: rgba(108, 140, 255, 0.12);
-  --accent-ring: rgba(108, 140, 255, 0.35);
-  --violet: #9b82f6;
-  --violet-soft: rgba(155, 130, 246, 0.12);
-
-  --success: #35c98a;
-  --success-soft: rgba(53, 201, 138, 0.12);
-  --warning: #f0b65c;
-  --warning-soft: rgba(240, 182, 92, 0.12);
-  --error: #f16d75;
-  --error-soft: rgba(241, 109, 117, 0.12);
-  --info: #58a6ff;
-  --info-soft: rgba(88, 166, 255, 0.12);
-
-  /* HTTP methods */
-  --m-get: #35c98a;
-  --m-post: #6c8cff;
-  --m-put: #f0b65c;
-  --m-patch: #9b82f6;
-  --m-delete: #f16d75;
-
-  /* component kinds (graph) */
-  --k-frontend: #58a6ff;
-  --k-backend: #6c8cff;
-  --k-gateway: #9b82f6;
-  --k-auth: #e58cd2;
-  --k-database: #35c98a;
-  --k-cache: #f08a5c;
-  --k-queue: #f0b65c;
-  --k-worker: #c9a26b;
-  --k-storage: #4fc1c1;
-  --k-external: #9aa4b2;
-  --k-loadbalancer: #8fb8ff;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
-
-  --grid-dot: rgba(154, 164, 178, 0.09);
-  color-scheme: dark;
-}
-
 [data-theme="light"] {
-  --bg: #f7f8fa;
-  --bg-2: #ffffff;
+  --bg: #eef2f7;
+  --bg-2: #f7f9fc;
   --surface: #ffffff;
-  --surface-2: #f2f4f7;
-  --sidebar: #f2f4f7;
-  --overlay: rgba(15, 20, 30, 0.35);
-  --border: #dfe3ea;
-  --border-subtle: #eaedf2;
-  --border-strong: #c9cfd9;
-  --text: #121722;
-  --text-2: #4b5565;
-  --text-3: #7a8494;
+  --surface-2: #e8eef6;
+  --sidebar: #e3eaf3;
+  --overlay: rgba(9, 24, 54, 0.45);
+
+  --border: #c5d0df;
+  --border-subtle: #dbe3ed;
+  --border-strong: #92a4bc;
+
+  --text: #0c1a33;
+  --text-2: #3c4d68;
+  --text-3: #586880;
   --text-inverse: #ffffff;
-  --accent: #4c6ef5;
-  --accent-hover: #3b5bdb;
-  --accent-soft: rgba(76, 110, 245, 0.1);
-  --accent-ring: rgba(76, 110, 245, 0.3);
-  --violet: #7c5ce6;
-  --violet-soft: rgba(124, 92, 230, 0.1);
-  --success: #1f9d68;
-  --success-soft: rgba(31, 157, 104, 0.1);
-  --warning: #b97a14;
-  --warning-soft: rgba(185, 122, 20, 0.1);
-  --error: #d6454f;
-  --error-soft: rgba(214, 69, 79, 0.1);
-  --info: #1f78d1;
-  --info-soft: rgba(31, 120, 209, 0.1);
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 6px 18px -6px rgba(16, 24, 40, 0.14);
-  --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, 0.18);
-  --grid-dot: rgba(18, 23, 34, 0.08);
+
+  --accent: #1747b0;
+  --accent-hover: #0f3689;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(23, 71, 176, 0.09);
+  --accent-ring: rgba(23, 71, 176, 0.32);
+  --violet: #5b3fc4;
+  --violet-soft: rgba(91, 63, 196, 0.09);
+
+  --success: #14714a;
+  --success-soft: rgba(20, 113, 74, 0.1);
+  --warning: #8a5300;
+  --warning-soft: rgba(224, 150, 20, 0.17);
+  --error: #c02b34;
+  --error-soft: rgba(192, 43, 52, 0.09);
+  --info: #1a62ad;
+  --info-soft: rgba(26, 98, 173, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(12, 32, 70, 0.08);
+  --shadow-md: 0 8px 20px -8px rgba(12, 32, 70, 0.22);
+  --shadow-lg: 0 24px 56px -14px rgba(12, 32, 70, 0.32);
+  --grid-dot: rgba(12, 26, 51, 0.08);
+
+  /* the blueprint sheet */
+  --sheet: #123f94;
+  --sheet-part: #1a4ba6;
+  --sheet-line: #cfe0ff;
+  --sheet-text: #ffffff;
+  --sheet-text-2: #bcd2fb;
+  --sheet-grid: rgba(207, 224, 255, 0.09);
+  --sheet-grid-major: rgba(207, 224, 255, 0.16);
   color-scheme: light;
 }
 
+[data-theme="dark"] {
+  --bg: #0b162b;
+  --bg-2: #0f1d37;
+  --surface: #142443;
+  --surface-2: #1c3059;
+  --sidebar: #091224;
+  --overlay: rgba(3, 8, 20, 0.7);
+  --border: #2c4270;
+  --border-subtle: #203459;
+  --border-strong: #4a659b;
+  --text: #edf3ff;
+  --text-2: #b4c4e2;
+  --text-3: #8b9fc4;
+  --text-inverse: #0b162b;
+  --accent: #9dbdff;
+  --accent-hover: #bdd2ff;
+  --on-accent: #0b1f4a;
+  --accent-soft: rgba(157, 189, 255, 0.14);
+  --accent-ring: rgba(157, 189, 255, 0.4);
+  --violet: #c0aeff;
+  --violet-soft: rgba(192, 174, 255, 0.14);
+  --success: #6fd6a6;
+  --success-soft: rgba(111, 214, 166, 0.14);
+  --warning: #ffc961;
+  --warning-soft: rgba(255, 201, 97, 0.14);
+  --error: #ff9a9a;
+  --error-soft: rgba(255, 154, 154, 0.14);
+  --info: #8cc4ff;
+  --info-soft: rgba(140, 196, 255, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 20px -8px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 24px 56px -14px rgba(0, 0, 0, 0.65);
+  --grid-dot: rgba(180, 196, 226, 0.1);
+  --sheet: #10367f;
+  --sheet-part: #174493;
+  color-scheme: dark;
+}
+
 :root {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pencil: #ffd34d;
+  --pencil-ink: #2b2000;
+  --redline: #ff9b8f;
+  --sheet-data: #8ce6c8;
+
+  /* HTTP methods */
+  --m-get: var(--success);
+  --m-post: var(--accent);
+  --m-put: var(--warning);
+  --m-patch: var(--violet);
+  --m-delete: var(--error);
+
+  /* Part kinds are told apart by icon and label, not by a rainbow. */
+  --k-frontend: var(--accent);
+  --k-backend: var(--accent);
+  --k-gateway: var(--accent);
+  --k-auth: var(--accent);
+  --k-database: var(--success);
+  --k-cache: var(--success);
+  --k-queue: var(--accent);
+  --k-worker: var(--accent);
+  --k-storage: var(--success);
+  --k-external: var(--text-3);
+  --k-loadbalancer: var(--accent);
+}
+
+:root {
+  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* type scale */
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-base: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 24px;
-  --fs-3xl: 32px;
-  --fs-hero: clamp(40px, 6vw, 68px);
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 24px;
+  --fs-2xl: 30px;
+  --fs-3xl: 40px;
+  --fs-hero: clamp(38px, 5.4vw, 72px);
 
   /* 8px spacing system */
   --s-1: 4px;
@@ -121,16 +143,16 @@
   --s-7: 48px;
   --s-8: 64px;
 
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-xl: 12px;
+  --r-sm: 3px;
+  --r-md: 5px;
+  --r-lg: 6px;
+  --r-xl: 8px;
 
   --t-fast: 140ms;
   --t-panel: 220ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  --topbar-h: 48px;
+  --topbar-h: 56px;
   --sidebar-w: 232px;
   --rail-w: 52px;
   --statusbar-h: 26px;
