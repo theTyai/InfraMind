@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 
-export function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -11,19 +11,19 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadText(text: string, filename: string, type = "text/plain") {
+export function downloadText(text, filename, type = "text/plain") {
   downloadBlob(new Blob([text], { type: `${type};charset=utf-8` }), filename);
 }
 
 /** Build a zip in the browser; nothing is uploaded. */
-export function downloadZip(files: { path: string; content: string }[], filename: string) {
-  const tree: Record<string, Uint8Array> = {};
+export function downloadZip(files, filename) {
+  const tree = {};
   for (const f of files) tree[f.path] = strToU8(f.content);
   const data = zipSync(tree, { level: 6 });
   downloadBlob(new Blob([data], { type: "application/zip" }), filename);
 }
 
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -40,4 +40,8 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export const fileSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "blueprint";
+export const fileSlug = s =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "blueprint";
