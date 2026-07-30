@@ -149,6 +149,11 @@ describe("generation pipeline", () => {
     const run = await waitForRun(agent, pid, runId);
     assert.ok(run.stages.every(s => s.status === "completed"), JSON.stringify(run.stages));
     assert.ok(run.logs.some(l => /Dropped connection/.test(l.message)), "assembly notes are logged, not hidden");
+    const previews = events.filter(e => e.event === "preview").map(e => e.data.preview);
+    assert.ok(previews.length >= 1, "the drawing can follow along");
+    assert.equal(run.preview.components.length, previews.at(-1).components.length);
+    assert.ok(run.preview.connections.every(c => run.preview.components.some(x => x.id === c.from) && run.preview.components.some(x => x.id === c.to)));
+    assert.ok(run.preview.endpoints.length > 0 && run.preview.workflows.length > 0);
     const full = await agent.get(`/api/projects/${pid}`);
     assert.equal(full.body.project.headVersion, 1);
     assert.equal(full.body.project.status, "ready");

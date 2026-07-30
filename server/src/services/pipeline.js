@@ -45,6 +45,21 @@ export function cancelRun(runId) {
   return Boolean(c);
 }
 
+/** The names and links found so far: enough to draw, without descriptions or field details. */
+export function previewOf(bp) {
+  const names = (list = []) => list.map(x => x.title || x.name);
+  return {
+    requirements: names(bp.requirements),
+    actors: names(bp.actors),
+    domains: names(bp.domains),
+    components: (bp.components || []).map(({ id, name, kind, technology }) => ({ id, name, kind, technology })),
+    connections: (bp.connections || []).map(({ id, from, to, kind }) => ({ id, from, to, kind })),
+    collections: names(bp.collections),
+    endpoints: (bp.endpoints || []).map(({ method, path }) => `${method} ${path}`),
+    workflows: names(bp.workflows)
+  };
+}
+
 const brief = (items, fmt) => items.map(fmt).join("\n");
 
 export async function startGeneration({ project, ownerId }) {
@@ -84,6 +99,7 @@ async function execute(runId, project, ownerId, signal) {
   const spec = { name: project.name, ...(project.specification?.toObject?.() || project.specification || {}) };
   const specText = P.specToText(spec);
   const notes = [];
+  const bp = {};
   let current = null;
 
   const stage = async (stageId, fn) => {
@@ -92,6 +108,11 @@ async function execute(runId, project, ownerId, signal) {
     await setStage(stageId, "active");
     const started = Date.now();
     const detail = await fn();
+    if (stageId !== "validation" && stageId !== "compile") {
+      const preview = previewOf(bp);
+      await GenerationRun.updateOne({ _id: runId }, { $set: { preview } });
+      emit("preview", { preview });
+    }
     await setStage(stageId, "completed", detail);
     await log(stageId, "success", `${STAGES.find(s => s.id === stageId).label} finished in ${((Date.now() - started) / 1000).toFixed(1)}s${detail ? ` — ${detail}` : ""}`);
   };
@@ -100,8 +121,6 @@ async function execute(runId, project, ownerId, signal) {
     await GenerationRun.updateOne({ _id: runId }, { status: "running", startedAt: new Date() });
     emit("status", { status: "running" });
     await log(null, "info", `Using model ${config.OPENROUTER_MODEL}.`);
-    const bp = {};
-
     await stage("requirements", async () => {
       await log("requirements", "info", "Reading the specification and extracting requirements, actors and assumptions…");
       const out = await chatJson({ system: P.SYSTEM, user: P.analysisPrompt(specText), schema: P.AnalysisSchema, signal, onUsage });

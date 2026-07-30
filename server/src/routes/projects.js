@@ -208,7 +208,7 @@ router.post("/:id/revisions/:version/restore", async (req, res) => {
 function runView(r) {
   return {
     id: String(r._id), status: r.status, model: r.model, stages: r.stages, logs: r.logs || [], error: r.error?.message ? r.error : null,
-    usage: r.usage, version: r.version, createdAt: r.createdAt, startedAt: r.startedAt, finishedAt: r.finishedAt
+    preview: r.preview || null, usage: r.usage, version: r.version, createdAt: r.createdAt, startedAt: r.startedAt, finishedAt: r.finishedAt
   };
 }
 

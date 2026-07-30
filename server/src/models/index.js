@@ -138,6 +138,8 @@ const runSchema = new Schema({
   }],
   logs: [{ _id: false, at: Date, stage: String, level: { type: String, enum: ["info", "success", "warn", "error"] }, message: String }],
   error: { message: String, stage: String, retryable: Boolean },
+  // What has been worked out so far, so the screen can draw it while the run continues.
+  preview: { type: Schema.Types.Mixed, default: null },
   usage: { promptTokens: { type: Number, default: 0 }, completionTokens: { type: Number, default: 0 } },
   revision: { type: ObjectId, ref: "Revision", default: null },
   version: { type: Number, default: null },
