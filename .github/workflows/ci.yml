@@ -31,8 +31,8 @@ jobs:
         run: npm test --workspace shared
       - name: Server tests (real MongoDB)
         run: npm test --workspace server
-      - name: Client typecheck
-        run: npm run typecheck --workspace client
+      - name: Client lint
+        run: npm run lint --workspace client
       - name: Client tests
         run: npm test --workspace client
       - name: Client production build

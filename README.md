@@ -2,15 +2,13 @@
 
 InfraMind turns a plain-English application description into a **verified engineering blueprint**: architecture topology, MongoDB schema, API contracts, workflows, tests, decisions and a MERN scaffold. You then evolve it in an IDE-style workspace with deterministic change-impact analysis, a compiler with six validation suites, and an immutable revision history.
 
-The previous implementation lives in [`old/`](old/) for reference.
-
 ## Monorepo layout
 
 | Package | Path | What it is |
 | --- | --- | --- |
-| `@inframind/engine` | `shared/` | Plain ESM JavaScript (with `.d.ts` types) used by both server and client: the Blueprint v3 schema (zod), dependency graph, patch engine, compiler (6 suites, 33 rules), diff, impact analysis, exporters (OpenAPI 3.1, Mongoose, Mermaid, workflow definitions, MERN scaffold), contract-driven mock API, workflow simulator and four built-in demos. |
+| `@inframind/engine` | `shared/` | Plain ESM JavaScript used by both server and client: the Blueprint v3 schema (zod), dependency graph, patch engine, compiler (6 suites, 33 rules), diff, impact analysis, exporters (OpenAPI 3.1, Mongoose, Mermaid, workflow definitions, MERN scaffold), contract-driven mock API, workflow simulator and four built-in demos. |
 | `@inframind/server` | `server/` | Express 5 + Mongoose 9 API: cookie auth, projects, immutable revisions, staged AI generation streamed over SSE, change requests, compiler endpoint. |
-| `@inframind/client` | `client/` | React 18 + Vite 6 + TypeScript: landing, auth, dashboard, spec editor, live generation screen and the workspace (React Flow canvases). |
+| `@inframind/client` | `client/` | React 18 + Vite 6, plain JavaScript: landing, auth, dashboard, spec editor, a generation screen that draws the blueprint as it is found, and the workspace. Pictures, moving data and flowcharts live in `client/src/components/flow`. |
 
 ## Quick start
 
@@ -59,17 +57,21 @@ Concurrent writes use optimistic concurrency on the project's head version (no m
 
 `POST /api/projects/:id/generations` starts a detached run with eight real stages: requirement analysis, domain identification, component discovery, database modeling, API contract generation, architecture construction, consistency validation and blueprint compilation. Each AI stage is validated with zod and retried once with the validation errors as feedback. Progress streams over `GET …/generations/:runId/events` (SSE). If a stage fails, the run fails with that stage and message: **InfraMind never substitutes a made-up blueprint.**
 
-## Workspace
+## Pages in a project
 
-Overview · Architecture (topology canvas, MongoDB schema/ER, API explorer with in-browser mock, workflow simulator) · Change Impact (AI, pick-artifacts or manual patch → diff, direct/transitive/potential impact, compiler delta → accept creates a revision) · Validate (6 suites with Verified / Unverified / Not evaluated, rules, findings, repair preview; repairs are never applied silently) · Build & History (exports + zip, timeline, compare, restore).
+- **Overview**: the whole system on one sheet, what to do next, requirements, decisions, risks and roadmap.
+- **System map, Data, API, Flows**: the design. "Follow a request" plays one request across the map, endpoints show their route and can be tried against an in-browser mock, and flows play as animated flowcharts.
+- **Checks**: 33 fixed rules in six groups, with suggested fixes you preview before applying.
+- **Try a change**: describe a change (AI), pick items, or write JSON. Shows what it affects before anything is saved.
+- **Files and Versions**: generated files with a zip download, and the version history with compare and bring back.
 
-Shortcuts: `Ctrl/⌘ K` command palette, `Alt 1–5` workspaces, `Ctrl B` explorer, `Ctrl Alt B` inspector, `Ctrl J` problems, `N` new blueprint (dashboard).
+Shortcuts: `Ctrl/⌘ K` search, `Alt 1` to `Alt 9` pages, `Ctrl B` all items, `Esc` close details, `N` new blueprint (home).
 
 ## Tests and builds
 
 ```bash
 npm test                      # engine (node:test), server (real MongoDB + fake OpenRouter), client (vitest)
-npm run typecheck             # client TypeScript
+npm run lint                  # client ESLint
 npm run build                 # client production build
 ```
 

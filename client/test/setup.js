@@ -5,9 +5,13 @@ import { afterEach } from "vitest";
 afterEach(() => cleanup());
 
 // jsdom lacks these browser APIs used by layout code.
-class RO { observe() {} unobserve() {} disconnect() {} }
-(globalThis as any).ResizeObserver ||= RO;
+class RO {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver ||= RO;
 if (!window.matchMedia) {
-  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 }
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {};
