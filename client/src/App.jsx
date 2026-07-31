@@ -13,7 +13,11 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const DemoWorkspacePage = lazy(() => import("./workspace/WorkspacePages").then(m => ({ default: m.DemoWorkspacePage })));
 const ProjectWorkspacePage = lazy(() => import("./workspace/WorkspacePages").then(m => ({ default: m.ProjectWorkspacePage })));
 
-const Fallback = () => <div style={{ height: "100vh", display: "grid", placeItems: "center" }}><Spinner /></div>;
+const Fallback = () => (
+  <div style={{ height: "100vh", display: "grid", placeItems: "center" }}>
+    <Spinner />
+  </div>
+);
 
 export default function App() {
   return (
@@ -28,7 +32,14 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/demo/:slug/:ws?/:sub?" element={<DemoWorkspacePage />} />
-        <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+        <Route
+          path="/app"
+          element={
+            <RequireAuth>
+              <AppLayout />
+            </RequireAuth>
+          }
+        >
           <Route index element={<Dashboard />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="templates" element={<TemplatesPage />} />
@@ -36,8 +47,22 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="new" element={<NewBlueprint />} />
         </Route>
-        <Route path="/app/p/:projectId/generate" element={<RequireAuth><Generation /></RequireAuth>} />
-        <Route path="/app/p/:projectId/:ws?/:sub?" element={<RequireAuth><ProjectWorkspacePage /></RequireAuth>} />
+        <Route
+          path="/app/p/:projectId/generate"
+          element={
+            <RequireAuth>
+              <Generation />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/app/p/:projectId/:ws?/:sub?"
+          element={
+            <RequireAuth>
+              <ProjectWorkspacePage />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
