@@ -138,7 +138,7 @@ export default function NewBlueprint() {
 
   return (
     <div className="page new-page">
-      <h1 className="page-title">What are you building?</h1>
+      <h1 className="page-title display">What are you building?</h1>
       <p className="page-subtitle">Describe it the way you would to a colleague. You can change everything afterwards.</p>
 
       {!ai.configured && (

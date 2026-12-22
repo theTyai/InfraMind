@@ -88,7 +88,7 @@ export function SignIn() {
           label="Password"
           error={errors.password}
           aside={
-            <Link to="/forgot-password" style={{ fontSize: 12 }}>
+            <Link to="/forgot-password">
               Forgot password?
             </Link>
           }
@@ -109,7 +109,7 @@ export function SignIn() {
         <p className="muted" style={{ textAlign: "center" }}>
           New to InfraMind? <Link to="/signup">Create an account</Link>
         </p>
-        <p className="faint" style={{ textAlign: "center", fontSize: 12 }}>
+        <p className="faint" style={{ textAlign: "center" }}>
           Just looking? <Link to="/demo/commerceflow">Open an example</Link>
         </p>
       </form>
@@ -242,7 +242,7 @@ export function ForgotPassword() {
   return (
     <AuthLayout>
       <form className="auth-form" onSubmit={submit} noValidate>
-        <Link to="/signin" className="row muted" style={{ gap: 6, fontSize: 13 }}>
+        <Link to="/signin" className="row muted" style={{ gap: 6 }}>
           <ArrowLeft width={14} />
           Back to sign in
         </Link>
@@ -256,7 +256,7 @@ export function ForgotPassword() {
             <span>
               {sent}
               <br />
-              <span className="faint" style={{ fontSize: 12 }}>
+              <span className="faint">
                 Running locally without an email provider? The link is printed in the API server log.
               </span>
             </span>

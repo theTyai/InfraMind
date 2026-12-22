@@ -4,7 +4,7 @@ import { EmptyState } from "../components/ui";
 
 export default function NotFound() {
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+    <div className="center-page">
       <EmptyState
         icon={<Compass />}
         title="Page not found"

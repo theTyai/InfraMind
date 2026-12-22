@@ -23,13 +23,13 @@ import { Badge } from "./ui";
 export function Logo({ to = "/", compact }) {
   return (
     <Link to={to} className="logo" aria-label="InfraMind home">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden>
-        <rect width="32" height="32" rx="4" fill="var(--sheet)" />
-        <path d="M11 11h6.5M20.5 14.5v3M17.5 21H11M8.5 14v4" stroke="var(--sheet-line)" strokeWidth="1.6" fill="none" />
-        <rect x="6" y="8" width="5" height="6" fill="none" stroke="#fff" strokeWidth="1.6" />
-        <rect x="17.5" y="8" width="6" height="6" fill="var(--pencil)" stroke="var(--pencil)" strokeWidth="1.6" />
-        <rect x="6" y="18" width="5" height="6" fill="none" stroke="#fff" strokeWidth="1.6" />
-        <rect x="17.5" y="18" width="6" height="6" fill="none" stroke="#fff" strokeWidth="1.6" />
+      <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden>
+        <rect width="32" height="32" rx="8" fill="var(--logo-plate, var(--ink))" />
+        <path className="logo-wire" d="M8 9.5v5c0 6.5 16 1 16 8" fill="none" stroke="var(--signal)" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="8" cy="9" r="4.2" fill="var(--paper)" />
+        <circle cx="24" cy="23" r="4.2" fill="var(--paper)" />
+        <circle cx="8" cy="9" r="1.7" fill="var(--ink)" />
+        <circle cx="24" cy="23" r="1.7" fill="var(--ink)" />
       </svg>
       {!compact && <span>InfraMind</span>}
     </Link>
@@ -132,21 +132,13 @@ export const KIND_LABEL = {
   external: "External API",
   loadbalancer: "Load balancer"
 };
+/** The icon of a part on a patch of its module's colour. */
 export function KindIcon({ kind, size = 14 }) {
   const I = KIND_ICON[kind] || Waypoints;
-  return <I width={size} height={size} style={{ color: `var(--k-${kind})`, flex: "none" }} aria-hidden />;
-}
-
-export function Stat({ label, value, hint, icon }) {
   return (
-    <div className="stat card">
-      <div className="stat-label">
-        {icon}
-        {label}
-      </div>
-      <div className="stat-value">{value}</div>
-      {hint && <div className="stat-hint">{hint}</div>}
-    </div>
+    <span className="kind-icon" style={{ "--face": `var(--f-${kind})`, width: size + 7, height: size + 7 }} aria-hidden>
+      <I width={size} height={size} />
+    </span>
   );
 }
 
@@ -154,7 +146,7 @@ export function PageHeader({ title, subtitle, actions }) {
   return (
     <div className="page-header">
       <div>
-        <h1 className="page-title">{title}</h1>
+        <h1 className="page-title display">{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="row">{actions}</div>}

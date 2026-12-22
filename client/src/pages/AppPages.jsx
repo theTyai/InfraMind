@@ -38,14 +38,14 @@ import {
   ConfirmDialog,
   Field,
   Input,
-  Textarea,
   PasswordInput,
   Badge,
 } from "../components/ui";
-import { Sheet, SystemDrawing } from "../components/Sheet";
+import { Bench, SystemDrawing } from "../components/Bench";
+import { IdeaBar } from "../components/IdeaBar";
 import { CompilerBadge, PageHeader, ProjectStatusBadge } from "../components/common";
 import { useAuth, useTheme, useToast } from "../context/AppContext";
-import { greeting, timeAgo } from "../lib/format";
+import { cx, greeting, timeAgo } from "../lib/format";
 import { Auth } from "../lib/api";
 
 // ── Dashboard ───────────────────────────────────────────────────────────────
@@ -56,25 +56,23 @@ export function Dashboard() {
   const nav = useNavigate();
   const [idea, setIdea] = useState("");
   const name = user?.displayName?.split(" ")[0];
-  const start = e => {
-    e.preventDefault();
-    nav(idea.trim() ? `/app/new?idea=${encodeURIComponent(idea.trim())}` : "/app/new");
-  };
+  const start = text => nav(text ? `/app/new?idea=${encodeURIComponent(text)}` : "/app/new");
   return (
     <div className="page home">
-      <form className="composer" onSubmit={start}>
-        <h1>
-          <label htmlFor="idea">
-            {greeting()}
-            {name ? `, ${name}` : ""}. What are you building?
-          </label>
+      <section className="composer">
+        <h1 className="display">
+          {greeting()}
+          {name ? `, ${name}` : ""}. What are you building?
         </h1>
-        <div className="composer-box">
-          <Textarea id="idea" rows={2} value={idea} onChange={e => setIdea(e.target.value)} placeholder="Describe your app in a sentence or two" />
-          <Button type="submit" variant="primary" size="lg">
-            Start blueprint
-          </Button>
-        </div>
+        <IdeaBar
+          id="idea"
+          label="What are you building?"
+          value={idea}
+          onChange={setIdea}
+          placeholder="Describe your app in a sentence or two"
+          action="Start blueprint"
+          onSubmit={start}
+        />
         <div className="examples">
           <span>For example:</span>
           {IDEAS.map(x => (
@@ -83,19 +81,19 @@ export function Dashboard() {
             </button>
           ))}
         </div>
-      </form>
+      </section>
       <ProjectList limit={6} title="Your projects" compact />
       <section>
         <div className="home-head">
           <h2>Learn from a finished blueprint</h2>
           <Link to="/app/templates">Use one as a template</Link>
         </div>
-        <div className="sheet-grid">
+        <div className="demo-shelf">
           {DEMOS.map(d => (
-            <Link key={d.slug} to={`/demo/${d.slug}`} className="sheet-card">
-              <Sheet>
-                <SystemDrawing bp={d.blueprint} thumbnail traffic />
-              </Sheet>
+            <Link key={d.slug} to={`/demo/${d.slug}`} className="demo-card">
+              <Bench>
+                <SystemDrawing bp={d.blueprint} thumbnail />
+              </Bench>
               <strong>{d.blueprint.project.name}</strong>
               <span>{d.tagline}</span>
             </Link>
@@ -176,7 +174,7 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
         </div>
       )}
       {!compact && <div className="toolbar">
-        <div style={{ width: 240 }}>
+        <div>
           <SearchInput
             placeholder="Search projects"
             value={q}
@@ -187,7 +185,6 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
         </div>
         <select
           className="select"
-          style={{ width: 150 }}
           value={status}
           onChange={e => setStatus(e.target.value)}
           aria-label="Filter by status"
@@ -200,7 +197,7 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
           <option value="generating">Generating</option>
           <option value="failed">Generation failed</option>
         </select>
-        <select className="select" style={{ width: 150 }} value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort by">
+        <select className="select" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort by">
           <option value="updated">Last modified</option>
           <option value="created">Newest</option>
           <option value="name">Name</option>
@@ -226,7 +223,7 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
       {error ? (
         <EmptyState icon={<XCircle />} title="Couldn't load projects" body={error} action={<Button onClick={load}>Retry</Button>} />
       ) : !items ? (
-        <div className="stack" style={{ padding: 14 }}>
+        <div className="stack card-pad">
           {[0, 1, 2].map(i => (
             <Skeleton key={i} h={34} />
           ))}
@@ -256,30 +253,30 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
               <tr>
                 <th>Project</th>
                 <th>Last modified</th>
-                <th>Version</th>
+                <th className="hide-sm">Version</th>
                 <th>Checks</th>
-                <th style={{ textAlign: "right" }}>Parts</th>
+                <th className="hide-sm" style={{ textAlign: "right" }}>Parts</th>
                 <th />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="in-turn">
               {items.map(p => (
                 <tr key={p.id} className="clickable" onClick={() => nav(`/app/p/${p.id}`)}>
                   <td style={{ maxWidth: 360 }}>
                     <div className="row">
-                      <strong className="truncate">{p.name}</strong>
+                      <strong className="truncate project-name">{p.name}</strong>
                       <ProjectStatusBadge status={p.status} />
                     </div>
-                    <div className="faint truncate" style={{ fontSize: 12 }}>
+                    <div className="muted truncate">
                       {p.description || "No description"}
                     </div>
                   </td>
                   <td className="muted" style={{ whiteSpace: "nowrap" }}>
                     {timeAgo(p.updatedAt)}
                   </td>
-                  <td>{p.headVersion ? <span>{p.headVersion}</span> : <span className="faint">None</span>}</td>
+                  <td className="hide-sm">{p.headVersion ? <span>{p.headVersion}</span> : <span className="faint">None</span>}</td>
                   <td>{p.headVersion ? <CompilerBadge summary={p.compiler} /> : <span className="faint">None</span>}</td>
-                  <td className="mono" style={{ textAlign: "right" }}>
+                  <td className="hide-sm" style={{ textAlign: "right" }}>
                     {p.stats?.components ?? "-"}
                   </td>
                   <td onClick={e => e.stopPropagation()} style={{ width: 40 }}>
@@ -385,7 +382,7 @@ const ACT_ICON = {
 export function ActivityList({ items }) {
   if (!items)
     return (
-      <div className="stack" style={{ padding: 14 }}>
+      <div className="stack card-pad">
         {[0, 1, 2, 3].map(i => (
           <Skeleton key={i} h={18} />
         ))}
@@ -396,32 +393,27 @@ export function ActivityList({ items }) {
       <EmptyState icon={<ActivityIcon />} title="No activity yet" body="Blueprints you create, generate and change will show up here." />
     );
   return (
-    <div>
+    <ol className="activity in-turn">
       {items.map(a => {
         const I = ACT_ICON[a.type] || CheckCircle2;
-        const tone =
-          a.type.includes("failed") || a.type.includes("rejected")
-            ? "var(--error)"
-            : a.type.includes("generated") || a.type.includes("accepted") || a.type.includes("applied")
-              ? "var(--success)"
-              : "var(--text-3)";
+        const tone = /failed|rejected/.test(a.type) ? "bad" : /generated|accepted|applied/.test(a.type) ? "good" : "";
         return (
-          <div key={a.id} className="activity-item">
-            <span className="activity-dot" style={{ color: tone }}>
-              <I />
+          <li key={a.id} className="activity-item">
+            <span className={cx("activity-dot", tone)}>
+              <I aria-hidden />
             </span>
-            <div className="grow">
-              <div className="wrap-anywhere">{a.message}</div>
-              <div className="faint" style={{ fontSize: 12 }}>
+            <div>
+              <strong className="wrap-anywhere">{a.message}</strong>
+              <div className="muted">
                 {a.project ? <Link to={`/app/p/${a.project}`}>{a.projectName || "Project"}</Link> : a.projectName}
                 {a.projectName ? ", " : ""}
                 {timeAgo(a.createdAt)}
               </div>
             </div>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
 
@@ -504,16 +496,16 @@ export function TemplatesPage() {
           const s = blueprintStats(d.blueprint);
           return (
             <article key={d.slug} className="template">
-              <Sheet
-                title={[
+              <Bench
+                facts={[
                   ["Parts", s.components],
                   ["Collections", s.collections],
                   ["Endpoints", s.endpoints],
                   ["Flows", s.workflows]
                 ]}
               >
-                <SystemDrawing bp={d.blueprint} thumbnail traffic />
-              </Sheet>
+                <SystemDrawing bp={d.blueprint} thumbnail />
+              </Bench>
               <div className="row-between">
                 <h2>{d.blueprint.project.name}</h2>
                 <CompilerBadge summary={{ status: r.status, ...r.counts }} />
@@ -542,7 +534,7 @@ export function ActivityPage() {
       .catch(() => setItems([]));
   }, []);
   return (
-    <div className="page" style={{ maxWidth: 860 }}>
+    <div className="page" style={{ maxWidth: 960 }}>
       <PageHeader title="Activity" subtitle="What changed across your projects in the last 180 days." />
       <div className="card">
         <ActivityList items={items} />
@@ -604,11 +596,12 @@ export function SettingsPage() {
     Auth.update({ preferences: { theme: t } }).catch(() => {});
   };
   return (
-    <div className="page" style={{ maxWidth: 820 }}>
+    <div className="page">
       <PageHeader title="Settings" subtitle="Your profile, appearance and account." />
-      <div className="stack" style={{ gap: 16 }}>
-        <div className="card card-pad stack">
-          <div className="card-title">Profile</div>
+      <div className="settings">
+        <section>
+          <h2>Profile</h2>
+          <div className="stack">
           <Field label="Display name">{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={80} />}</Field>
           <Field label="Email" hint="Email changes are not supported yet.">
             {id => <Input id={id} value={user?.email || ""} disabled />}
@@ -623,9 +616,11 @@ export function SettingsPage() {
               Save profile
             </Button>
           </div>
-        </div>
-        <div className="card card-pad stack">
-          <div className="card-title">Appearance</div>
+          </div>
+        </section>
+        <section>
+          <h2>Appearance</h2>
+          <div className="stack">
           <Segmented
             label="Theme"
             value={theme}
@@ -635,9 +630,11 @@ export function SettingsPage() {
               { id: "light", label: "Light" }
             ]}
           />
-        </div>
-        <div className="card card-pad stack">
-          <div className="card-title">AI generation</div>
+          </div>
+        </section>
+        <section>
+          <h2>AI generation</h2>
+          <div className="stack">
           {ai.configured ? (
             <div className="row">
               <Badge tone="success">Configured</Badge>
@@ -654,9 +651,11 @@ export function SettingsPage() {
               </span>
             </div>
           )}
-        </div>
-        <div className="card card-pad stack">
-          <div className="card-title">Change password</div>
+          </div>
+        </section>
+        <section>
+          <h2>Change password</h2>
+          <div className="stack">
           {pwErr && <div className="alert alert-error">{pwErr}</div>}
           <Field label="Current password">
             {id => (
@@ -683,18 +682,19 @@ export function SettingsPage() {
               Update password
             </Button>
           </div>
-        </div>
-        <div className="card card-pad stack" style={{ borderColor: "color-mix(in srgb, var(--error) 35%, var(--border-subtle))" }}>
-          <div className="card-title" style={{ color: "var(--error)" }}>
-            Delete account
           </div>
+        </section>
+        <section>
+          <h2>Delete account</h2>
+          <div className="stack">
           <p className="muted">Deletes your account and every project, revision and change request you own. This cannot be undone.</p>
           <div>
             <Button variant="danger" icon={<Trash2 />} onClick={() => setDel({ open: true, password: "", error: "" })}>
               Delete account…
             </Button>
           </div>
-        </div>
+          </div>
+        </section>
       </div>
       <ConfirmDialog
         open={del.open}

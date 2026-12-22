@@ -22,7 +22,8 @@ import { Button, Dropdown, IconButton, Spinner } from "../components/ui";
 import { useAuth, useTheme } from "../context/AppContext";
 import { useCommandPalette } from "../components/CommandPalette";
 import { cx } from "../lib/format";
-import { Sheet, SystemDrawing } from "../components/Sheet";
+import { SystemDrawing } from "../components/Bench";
+import { Mark, Marks } from "../components/Motion";
 import { DEMOS } from "@inframind/engine/demos";
 
 const DEMO = DEMOS[1].blueprint;
@@ -31,7 +32,6 @@ const DEMO = DEMOS[1].blueprint;
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false);
   const { user } = useAuth();
-  const { pathname } = useLocation();
   useEffect(() => {
     const h = () => setScrolled(window.scrollY > 8);
     window.addEventListener("scroll", h, { passive: true });
@@ -39,11 +39,11 @@ export function PublicLayout() {
   }, []);
   return (
     <div className="public">
-      <header className={cx("public-nav", scrolled && "scrolled", pathname === "/" && !scrolled && "over-sheet")}>
+      <header className={cx("public-nav", scrolled && "scrolled")}>
         <Logo />
         <nav aria-label="Primary">
           <a href="/#how">How it works</a>
-          <a href="/#features">What it does</a>
+          <a href="/#change">What it does</a>
           <a href="/#demos">Examples</a>
           <Link to="/docs">Documentation</Link>
         </nav>
@@ -58,7 +58,7 @@ export function PublicLayout() {
                 Sign in
               </Link>
               <Link to="/signup" className="btn btn-primary">
-                Get started
+                Start designing
               </Link>
             </>
           )}
@@ -74,35 +74,42 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="container footer-grid">
-        <div className="stack" style={{ gap: 10 }}>
-          <Logo />
-          <p className="muted" style={{ maxWidth: 320 }}>
-            The AI suggests, the checks verify, you decide.
-          </p>
-        </div>
-        <div>
-          <h4>Product</h4>
-          <a href="/#features">What it does</a>
+        <p className="footer-line">
+          The AI suggests.
+          <br />
+          The checks verify.
+          <br />
+          You decide.
+        </p>
+        <nav aria-label="Product">
+          <h3>Product</h3>
+          <a href="/#how">How it works</a>
           <a href="/#demos">Examples</a>
-          <Link to="/signup">Get started</Link>
-        </div>
-        <div>
-          <h4>Resources</h4>
+          <Link to="/signup">Start designing</Link>
+        </nav>
+        <nav aria-label="Help">
+          <h3>Help</h3>
           <Link to="/docs">Documentation</Link>
+          <Link to="/docs#contact">Contact</Link>
           <a href="https://github.com" target="_blank" rel="noreferrer">
             GitHub
           </a>
-          <Link to="/docs#contact">Contact</Link>
-        </div>
-        <div>
-          <h4>Legal</h4>
+        </nav>
+        <nav aria-label="Legal">
+          <h3>Legal</h3>
           <Link to="/docs#privacy">Privacy</Link>
           <Link to="/docs#terms">Terms</Link>
-        </div>
+        </nav>
       </div>
-      <div className="container faint" style={{ marginTop: 32, fontSize: 12 }}>
-        © {new Date().getFullYear()} InfraMind
+      <div className="footer-name" aria-hidden>
+        <svg viewBox="0 0 1200 176" preserveAspectRatio="xMidYMax meet">
+          <path className="footer-wire" d="M-20 40C180 210 330 -40 560 84S960 210 1220 30" />
+          <text x="600" y="172" textAnchor="middle" textLength="1160" lengthAdjust="spacingAndGlyphs">
+            InfraMind
+          </text>
+        </svg>
       </div>
+      <div className="container footer-end">© {new Date().getFullYear()} InfraMind</div>
     </footer>
   );
 }
@@ -114,15 +121,13 @@ export function AuthLayout({ children }) {
   if (!loading && user && !loc.pathname.startsWith("/reset-password")) return <Navigate to="/app" replace />;
   return (
     <div className="auth">
-      <aside className="auth-brand">
+      <aside className="auth-brand bench-surface">
         <Logo />
+        <SystemDrawing bp={DEMO} mode="LR" plot traffic />
         <div>
-          <h2>Draw it before you build it.</h2>
-          <p>Describe an app and get its parts, data, API and flows on one sheet, checked for mistakes.</p>
+          <h2 className="display">Plug it together before you build it.</h2>
+          <p>Describe an app and get its parts, data, API and flows, already connected and checked for mistakes.</p>
         </div>
-        <Sheet title={[["Project", DEMO.project.name], ["Drawing", "System map"], ["Parts", DEMO.components.length]]}>
-          <SystemDrawing bp={DEMO} mode="LR" plot traffic />
-        </Sheet>
       </aside>
       <main className="auth-form-wrap">{children}</main>
     </div>
@@ -135,7 +140,7 @@ export function RequireAuth({ children }) {
   const loc = useLocation();
   if (loading)
     return (
-      <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
+      <div className="center-page">
         <Spinner />
       </div>
     );
@@ -179,12 +184,19 @@ export function AppLayout() {
     .join("");
   const item = (to, icon, label, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => cx("nav-item", isActive && "active")} title={collapsed ? label : undefined}>
-      {icon}
-      <span>{label}</span>
+      {({ isActive }) => (
+        <>
+          {isActive && <Mark className="rail-mark" />}
+          {icon}
+          <span>{label}</span>
+        </>
+      )}
     </NavLink>
   );
   return (
     <div className={cx("app", collapsed && "collapsed", mobileOpen && "mobile-open")}>
+      {mobileOpen && <button className="nav-shade" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
+      <Marks>
       <aside className="sidebar" aria-label="Main navigation">
         <div className="sidebar-top">
           <Logo to="/app" compact={collapsed} />
@@ -216,7 +228,6 @@ export function AppLayout() {
           <button
             className="nav-item"
             onClick={toggle}
-            style={{ border: 0, background: "none" }}
             title={collapsed ? "Toggle theme" : undefined}
           >
             {theme === "dark" ? <Sun /> : <Moon />}
@@ -249,6 +260,7 @@ export function AppLayout() {
           />
         </div>
       </aside>
+      </Marks>
       <div className="main">
         <header className="topbar">
           <div className="row">
@@ -264,13 +276,15 @@ export function AppLayout() {
             </button>
           </div>
           <div className="row">
-            <Button icon={<Plus />} onClick={() => nav("/app/new")}>
+            <Button variant="primary" icon={<Plus />} onClick={() => nav("/app/new")}>
               New blueprint
             </Button>
           </div>
         </header>
         <main className="content" id="main">
-          <Outlet />
+          <div key={loc.pathname} className="arrive">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

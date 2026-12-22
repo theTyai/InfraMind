@@ -32,7 +32,7 @@ const SECTIONS = [
         <p>Every blueprint opens with a menu on the left. Click anything in it to see its details on the right.</p>
         <ul>
           <li>
-            <strong>Overview</strong>: the whole system on one sheet, what to do next, and the requirements, decisions, risks and roadmap.
+            <strong>Overview</strong>: the whole system on one page, what to do next, and the requirements, decisions, risks and roadmap.
           </li>
           <li>
             <strong>System map, Data, API and Flows</strong>: the design itself. You can try any endpoint against a mock and step through any
@@ -126,7 +126,7 @@ export default function Docs() {
         ))}
       </nav>
       <article>
-        <h1>How to use InfraMind</h1>
+        <h1 className="display">How to use InfraMind</h1>
         {SECTIONS.map(s => (
           <section key={s.id} id={s.id}>
             <h2>{s.title}</h2>
