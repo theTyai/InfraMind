@@ -15,11 +15,11 @@ export function signAccess(userId) {
   return jwt.sign({ sub: String(userId), typ: "access" }, config.jwtSecret, { expiresIn: `${config.ACCESS_TOKEN_TTL_MIN}m` });
 }
 
-/** Create a refresh session in MongoDB and set both cookies. */
-export async function startSession(res, user, userAgent = "") {
+/** Create a refresh session in MongoDB and set both cookies. `family` links it to the sign-in it continues. */
+export async function startSession(res, user, userAgent = "", family = null) {
   const refresh = crypto.randomBytes(48).toString("base64url");
   const expiresAt = new Date(Date.now() + config.REFRESH_TOKEN_TTL_DAYS * 864e5);
-  await Session.create({ user: user._id, tokenHash: hashToken(refresh), userAgent: String(userAgent).slice(0, 300), expiresAt });
+  await Session.create({ user: user._id, tokenHash: hashToken(refresh), userAgent: String(userAgent).slice(0, 300), expiresAt, family });
   setCookies(res, signAccess(user._id), refresh, expiresAt);
 }
 

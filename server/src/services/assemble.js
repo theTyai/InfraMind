@@ -6,7 +6,7 @@
  * reference against what actually exists. Anything that cannot be resolved is
  * dropped and reported in `notes` — never invented.
  */
-import { COMPONENT_KINDS, CONNECTION_KINDS, AUTH_LEVELS, parseBlueprint } from "@inframind/engine";
+import { COMPONENT_KINDS, CONNECTION_KINDS, AUTH_LEVELS, parseBlueprint, redactSecrets } from "@inframind/engine";
 
 export const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "item";
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -195,5 +195,5 @@ export function assembleBehaviour(b, bp, notes) {
 
 /** Final structural validation; returns the parsed canonical blueprint. */
 export function finalizeBlueprint(bp) {
-  return parseBlueprint({ schemaVersion: "3.0", ...bp });
+  return parseBlueprint(redactSecrets({ schemaVersion: "3.0", ...bp }));
 }

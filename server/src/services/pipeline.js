@@ -1,16 +1,24 @@
 /**
  * Staged AI generation pipeline.
  *
- * Eight real stages, each persisted to the generation_runs collection and
- * streamed to the browser over SSE. Stages 1–6 are separate model calls that
- * build on each other's output; 6 also runs deterministic assembly; 7 is the
- * compiler; 8 seals an immutable revision. If any stage fails the run fails —
- * there is no fallback that fabricates a blueprint.
+ * Eight real stages, each saved to the generation_runs collection and streamed
+ * to the browser over SSE. Stages 1 to 6 are separate model calls that build on
+ * each other's output; 6 also runs deterministic assembly; 7 is the compiler;
+ * 8 seals an immutable revision. If a stage fails the run fails: there is no
+ * fallback that makes up a blueprint.
+ *
+ * A run survives its server. Every finished stage is saved as a checkpoint, and
+ * the server working on a run holds a lease that it keeps renewing. When the
+ * lease lapses, `recoverRuns` picks the run up after its last finished stage.
+ * Every write names the lease holder, so a server that lost a run cannot
+ * interfere with the one that took over.
  */
+import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import { compile } from "@inframind/engine";
+import { compile, redactSecrets } from "@inframind/engine";
 import { config } from "../config.js";
 import { GenerationRun, Project } from "../models/index.js";
+import { HttpError } from "../lib/http.js";
 import { chatJson, AiError } from "./ai/openrouter.js";
 import * as P from "./ai/prompts.js";
 import { assembleAnalysis, assembleDomains, assembleComponents, assembleCollections, assembleEndpoints, assembleBehaviour, finalizeBlueprint } from "./assemble.js";
@@ -27,6 +35,16 @@ export const STAGES = [
   { id: "validation", label: "Consistency Validation" },
   { id: "compile", label: "Blueprint Compilation" }
 ];
+/** These two only take a moment and work on the checkpoint, so they always run again. */
+const LOCAL_STAGES = ["validation", "compile"];
+export const FINISHED = ["succeeded", "failed", "cancelled"];
+
+const WORKER = crypto.randomUUID();
+const MAX_RECOVERIES = 3;
+/** Older than this, nobody is waiting any more: offer to continue instead of spending tokens unasked. */
+const RECOVER_WITHIN_MS = 30 * 60_000;
+const INTERRUPTED = "The server stopped while this was being drawn. Continue to pick up after the last finished stage.";
+const lease = () => new Date(Date.now() + config.GENERATION_LEASE_SEC * 1000);
 
 /** In-process fan-out of live run events. Persisted state lives in MongoDB. */
 const bus = new EventEmitter();
@@ -39,11 +57,6 @@ export function subscribe(runId, fn) {
   return () => bus.off(key, fn);
 }
 export function isActive(runId) { return controllers.has(String(runId)); }
-export function cancelRun(runId) {
-  const c = controllers.get(String(runId));
-  if (c) c.abort();
-  return Boolean(c);
-}
 
 /** The names and links found so far: enough to draw, without descriptions or field details. */
 export function previewOf(bp) {
@@ -60,78 +73,192 @@ export function previewOf(bp) {
   };
 }
 
-const brief = (items, fmt) => items.map(fmt).join("\n");
+const lines = (items, fmt) => items.map(fmt).join("\n");
 
-export async function startGeneration({ project, ownerId }) {
-  const run = await GenerationRun.create({
-    project: project._id, owner: ownerId, status: "queued", model: config.OPENROUTER_MODEL,
-    stages: STAGES.map(s => ({ ...s, status: "pending" }))
-  });
-  await Project.updateOne({ _id: project._id }, { status: "generating" });
+/** Move a run to its end state, once. Returns false when it had already ended. */
+async function finish(runId, status, error, filter = {}) {
+  const run = await GenerationRun.findOneAndUpdate({ _id: runId, active: true, ...filter }, {
+    $set: { status, finishedAt: new Date(), error, "stages.$[now].status": "failed", "stages.$[now].finishedAt": new Date(), "stages.$[now].detail": error.message },
+    $unset: { active: 1 }
+  }, { arrayFilters: [{ "now.status": "active" }], returnDocument: "after", projection: { checkpoint: 0 } });
+  if (!run) return false;
+  // The project keeps its previous version if it had one; otherwise it is marked failed.
+  await Project.updateOne({ _id: run.project }, [{ $set: { status: { $cond: [{ $gt: ["$headVersion", 0] }, "ready", "failed"] } } }], { updatePipeline: true });
+  await logActivity(run.owner, "blueprint.failed", `Generation ${status === "cancelled" ? "cancelled" : "failed"}: ${error.message}`.slice(0, 400), { project: await Project.findById(run.project, { name: 1 }) });
+  bus.emit(String(runId), { type: "done", status, error });
+  return true;
+}
+
+/** Stop a run, wherever it is being worked on. */
+export async function cancelRun(runId) {
+  const run = await GenerationRun.findById(runId, { stages: 1 }).lean();
+  const stage = run?.stages.find(s => s.status === "active")?.id || null;
+  const stopped = await finish(runId, "cancelled", { message: "Generation was cancelled.", stage, retryable: true });
+  controllers.get(String(runId))?.abort("cancelled");
+  return stopped;
+}
+
+function launch(run) {
+  const id = String(run._id);
   const controller = new AbortController();
-  controllers.set(String(run._id), controller);
-  // Detached from the HTTP request on purpose: closing the tab does not kill the run.
-  execute(run._id, project, ownerId, controller.signal)
-    .catch(err => console.error("[pipeline] unexpected", err))
-    .finally(() => controllers.delete(String(run._id)));
+  controllers.set(id, controller);
+  const beat = setInterval(async () => {
+    const r = await GenerationRun.updateOne({ _id: run._id, worker: WORKER, active: true }, { leaseUntil: lease() }).catch(() => null);
+    if (r && !r.matchedCount) controller.abort("lost");
+  }, config.GENERATION_LEASE_SEC * 1000 / 3);
+  const limit = setTimeout(() => controller.abort("timeout"), config.GENERATION_TIMEOUT_MIN * 60_000);
+  // Detached from the HTTP request on purpose: closing the tab does not stop the run.
+  execute(run, controller.signal)
+    .catch(err => console.error("[pipeline]", redactSecrets(String(err?.stack || err))))
+    .finally(() => { clearInterval(beat); clearTimeout(limit); controllers.delete(id); });
+}
+
+export async function startGeneration({ project, ownerId, model }) {
+  let run;
+  try {
+    run = await GenerationRun.create({
+      project: project._id, owner: ownerId, status: "queued", active: true, worker: WORKER, leaseUntil: lease(), model,
+      specification: { name: project.name, ...(project.specification?.toObject?.() || project.specification || {}) },
+      stages: STAGES.map(s => ({ ...s, status: "pending" }))
+    });
+  } catch (err) {
+    if (err?.code === 11000) throw await alreadyRunning(project._id);
+    throw err;
+  }
+  await Project.updateOne({ _id: project._id }, { status: "generating" });
+  launch(run);
   return run;
 }
 
-async function execute(runId, project, ownerId, signal) {
+async function alreadyRunning(projectId) {
+  const other = await GenerationRun.findOne({ project: projectId, active: true }, { _id: 1 }).lean();
+  return new HttpError(409, "A generation is already running for this project.", other ? { runId: [String(other._id)] } : undefined);
+}
+
+export const canResume = (run) => ["failed", "cancelled"].includes(run.status) && Boolean(run.specification) && run.stages[0]?.status === "completed";
+
+/** Continue a stopped run after its last finished stage. */
+export async function resumeGeneration(run) {
+  if (!canResume(run)) throw new HttpError(409, "There is nothing to continue. Start a new generation instead.");
+  let next;
+  try {
+    next = await GenerationRun.findOneAndUpdate({ _id: run._id, status: run.status }, {
+      $set: { status: "queued", active: true, worker: WORKER, leaseUntil: lease(), recoveries: 0, startedAt: new Date(), stages: rewind(run.stages) },
+      $unset: { error: 1, finishedAt: 1 }
+    }, { returnDocument: "after" });
+  } catch (err) {
+    if (err?.code === 11000) throw await alreadyRunning(run.project);
+    throw err;
+  }
+  if (!next) throw new HttpError(409, "This generation is already being continued.");
+  await Project.updateOne({ _id: run.project }, { status: "generating" });
+  launch(next);
+  return next;
+}
+
+/** Everything that did not finish goes back to waiting. What it already cost stays on the record. */
+const rewind = (stages) => stages.map(s => {
+  const { startedAt, finishedAt, detail, ...rest } = s.toObject?.() || s;
+  return s.status === "completed" && !LOCAL_STAGES.includes(s.id) ? { ...rest, startedAt, finishedAt, detail } : { ...rest, status: "pending" };
+});
+
+/** Take over runs whose server stopped. Called at start-up and every few seconds after. */
+export async function recoverRuns() {
+  const now = new Date();
+  const lapsed = await GenerationRun.find({ active: true, leaseUntil: { $lt: now } }, { checkpoint: 0 });
+  for (const run of lapsed) {
+    if (isActive(run._id)) continue;
+    const mine = { leaseUntil: run.leaseUntil };
+    if (run.recoveries >= MAX_RECOVERIES || now - run.leaseUntil > RECOVER_WITHIN_MS || !config.aiConfigured) {
+      await finish(run._id, "failed", { message: INTERRUPTED, stage: run.stages.find(s => s.status === "active")?.id || null, retryable: true }, mine);
+      continue;
+    }
+    const next = await GenerationRun.findOneAndUpdate({ _id: run._id, active: true, ...mine },
+      { $set: { worker: WORKER, leaseUntil: lease(), stages: rewind(run.stages) }, $inc: { recoveries: 1 } }, { returnDocument: "after" });
+    if (next) launch(next);
+  }
+  // Runs from before leases existed cannot be continued.
+  await GenerationRun.updateMany({ status: { $in: ["queued", "running"] }, active: { $exists: false } },
+    { status: "failed", finishedAt: now, error: { message: "Interrupted by a server restart. Start a new generation.", retryable: true } });
+}
+
+/** On shutdown, hand unfinished runs back so the next server continues them straight away. */
+export async function releaseRuns() {
+  for (const c of controllers.values()) c.abort("shutdown");
+  await GenerationRun.updateMany({ worker: WORKER, active: true }, { leaseUntil: new Date() });
+}
+
+async function execute(run, signal) {
+  const runId = run._id, ownerId = run.owner, projectId = run.project;
   const id = String(runId);
+  const held = { _id: runId, worker: WORKER, active: true };
   const emit = (type, data) => bus.emit(id, { type, ...data });
-  const log = async (stage, level, message) => {
-    const entry = { at: new Date(), stage, level, message };
-    await GenerationRun.updateOne({ _id: runId }, { $push: { logs: { $each: [entry], $slice: -500 } } });
+  const stop = () => new AiError("Generation was stopped.", { code: "cancelled" });
+  /** Write to the run, but only while it is still ours. */
+  const save = async (update, filter = {}) => {
+    const r = await GenerationRun.updateOne({ ...held, ...filter }, update);
+    if (!r.matchedCount) throw stop();
+  };
+  const log = async (stage, level, text) => {
+    const entry = { at: new Date(), stage, level, message: redactSecrets(text) };
+    await save({ $push: { logs: { $each: [entry], $slice: -500 } } });
     emit("log", { log: entry });
   };
-  const setStage = async (stageId, status, detail) => {
-    const now = new Date();
-    const set = { "stages.$.status": status };
-    if (status === "active") set["stages.$.startedAt"] = now;
-    else set["stages.$.finishedAt"] = now;
-    if (detail) set["stages.$.detail"] = detail;
-    await GenerationRun.updateOne({ _id: runId, "stages.id": stageId }, { $set: set });
-    emit("stage", { stage: { id: stageId, status, detail: detail || "", at: now } });
-  };
-  const usage = { promptTokens: 0, completionTokens: 0 };
-  const onUsage = (u) => { usage.promptTokens += u?.prompt_tokens || 0; usage.completionTokens += u?.completion_tokens || 0; };
-  const spec = { name: project.name, ...(project.specification?.toObject?.() || project.specification || {}) };
+
+  const bp = run.checkpoint?.bp || {};
+  const notes = run.checkpoint?.notes || [];
+  const spec = run.specification || {};
   const specText = P.specToText(spec);
-  const notes = [];
-  const bp = {};
+  const finished = new Set(run.stages.filter(s => s.status === "completed").map(s => s.id));
   let current = null;
 
-  const stage = async (stageId, fn) => {
-    if (signal.aborted) throw new AiError("Generation was cancelled.", { code: "cancelled" });
+  const onUsage = async (u) => {
+    const prompt = u?.prompt_tokens || 0, completion = u?.completion_tokens || 0, cost = Number.isFinite(u?.cost) ? u.cost : null;
+    // Counted straight away, so what was spent is known even if the run stops here.
+    await save({ $inc: {
+      "usage.promptTokens": prompt, "usage.completionTokens": completion, ...(cost == null ? {} : { "usage.cost": cost, "stages.$.cost": cost }),
+      "stages.$.calls": 1, "stages.$.promptTokens": prompt, "stages.$.completionTokens": completion
+    } }, { "stages.id": current });
+  };
+  const onRetry = ({ reason, waitMs, attempt, of }) => log(current, "warn", `${reason.replace(/[.!?]?$/, ".")} Trying again${waitMs ? ` in ${(waitMs / 1000).toFixed(1)}s` : ""} (${attempt} of ${of}).`);
+  const ask = (options) => chatJson({ system: P.SYSTEM, model: run.model, signal, onUsage, onRetry, ...options });
+
+  const begin = async (stageId) => {
+    if (signal.aborted) throw stop();
     current = stageId;
-    await setStage(stageId, "active");
+    const at = new Date();
+    await save({ $set: { "stages.$.status": "active", "stages.$.startedAt": at } }, { "stages.id": stageId });
+    emit("stage", { stage: { id: stageId, status: "active", detail: "", at } });
+  };
+  const stage = async (stageId, fn) => {
+    if (finished.has(stageId)) return;
+    await begin(stageId);
     const started = Date.now();
     const detail = await fn();
-    if (stageId !== "validation" && stageId !== "compile") {
-      const preview = previewOf(bp);
-      await GenerationRun.updateOne({ _id: runId }, { $set: { preview } });
-      emit("preview", { preview });
-    }
-    await setStage(stageId, "completed", detail);
+    const set = { "stages.$.status": "completed", "stages.$.finishedAt": new Date(), "stages.$.detail": detail };
+    if (!LOCAL_STAGES.includes(stageId)) Object.assign(set, { checkpoint: { bp, notes }, preview: previewOf(bp) });
+    // The checkpoint and the tick are one write: a stage counts as done only if its result is saved.
+    await save({ $set: set }, { "stages.id": stageId });
+    if (set.preview) emit("preview", { preview: set.preview });
+    emit("stage", { stage: { id: stageId, status: "completed", detail, at: new Date() } });
     await log(stageId, "success", `${STAGES.find(s => s.id === stageId).label} finished in ${((Date.now() - started) / 1000).toFixed(1)}s${detail ? ` — ${detail}` : ""}`);
   };
 
   try {
-    await GenerationRun.updateOne({ _id: runId }, { status: "running", startedAt: new Date() });
+    await save({ $set: { status: "running", startedAt: run.startedAt || new Date() } });
     emit("status", { status: "running" });
-    await log(null, "info", `Using model ${config.OPENROUTER_MODEL}.`);
+    await log(null, "info", finished.size ? `Continuing after ${STAGES.find(s => s.id === [...finished].at(-1)).label}, with model ${run.model}.` : `Using model ${run.model}.`);
     await stage("requirements", async () => {
       await log("requirements", "info", "Reading the specification and extracting requirements, actors and assumptions…");
-      const out = await chatJson({ system: P.SYSTEM, user: P.analysisPrompt(specText), schema: P.AnalysisSchema, signal, onUsage });
+      const out = await ask({ user: P.analysisPrompt(specText), schema: P.AnalysisSchema });
       Object.assign(bp, assembleAnalysis(out));
-      if (project.name && project.name !== "Untitled blueprint") bp.project.name = project.name;
+      if (spec.name && spec.name !== "Untitled blueprint") bp.project.name = spec.name;
       return `${bp.requirements.length} requirements, ${bp.actors.length} actors, ${bp.assumptions.length} assumptions`;
     });
 
     await stage("domains", async () => {
-      const ctx = brief(bp.requirements, r => `${r.id} [${r.priority}] ${r.title}`) + "\n" + brief(bp.actors, a => `${a.id} ${a.name} (${a.kind})`);
-      const out = assembleDomains(await chatJson({ system: P.SYSTEM, user: P.domainPrompt(specText, ctx), schema: P.DomainSchema, signal, onUsage }));
+      const ctx = P.quoted("context", [lines(bp.requirements, r => `${r.id} [${r.priority}] ${r.title}`), lines(bp.actors, a => `${a.id} ${a.name} (${a.kind})`)].join("\n"));
+      const out = assembleDomains(await ask({ user: P.domainPrompt(specText, ctx), schema: P.DomainSchema }));
       bp.domains = out.domains;
       bp.roadmap = out.roadmap;
       for (const d of out.domains) await log("domains", "info", `Domain “${d.name}”: ${d.entities.slice(0, 6).join(", ")}`);
@@ -139,45 +266,45 @@ async function execute(runId, project, ownerId, signal) {
     });
 
     await stage("components", async () => {
-      const ctx = [
-        "Requirements:", brief(bp.requirements, r => `${r.id} ${r.title}`),
-        "Domains:", brief(bp.domains, d => `${d.name}: ${d.entities.join(", ")}`),
+      const ctx = P.quoted("context", [
+        "Requirements:", lines(bp.requirements, r => `${r.id} ${r.title}`),
+        "Domains:", lines(bp.domains, d => `${d.name}: ${d.entities.join(", ")}`),
         `Stack preference: ${JSON.stringify(bp.project.stack)}`
-      ].join("\n");
-      const out = await chatJson({ system: P.SYSTEM, user: P.componentPrompt(specText, ctx), schema: P.ComponentSchema, signal, onUsage });
+      ].join("\n"));
+      const out = await ask({ user: P.componentPrompt(specText, ctx), schema: P.ComponentSchema });
       Object.assign(bp, assembleComponents(out, bp, notes));
       return `${bp.components.length} components, ${bp.connections.length} connections, ${bp.decisions.length} decisions`;
     });
 
     await stage("database", async () => {
-      const ctx = [
-        "Domains and entities:", brief(bp.domains, d => `${d.name}: ${d.entities.join(", ")}`),
-        "Components:", brief(bp.components, c => `${c.id} ${c.name} (${c.kind})`)
-      ].join("\n");
-      const out = await chatJson({ system: P.SYSTEM, user: P.collectionPrompt(specText, ctx), schema: P.CollectionSchema, signal, onUsage });
+      const ctx = P.quoted("context", [
+        "Domains and entities:", lines(bp.domains, d => `${d.name}: ${d.entities.join(", ")}`),
+        "Components:", lines(bp.components, c => `${c.id} ${c.name} (${c.kind})`)
+      ].join("\n"));
+      const out = await ask({ user: P.collectionPrompt(specText, ctx), schema: P.CollectionSchema });
       Object.assign(bp, assembleCollections(out, bp, notes));
       return `${bp.collections.length} collections, ${bp.collections.reduce((n, c) => n + c.fields.length, 0)} fields`;
     });
 
     await stage("api", async () => {
-      const ctx = [
-        "Requirements:", brief(bp.requirements, r => `${r.id} ${r.title}`),
-        "Actors:", brief(bp.actors, a => `${a.id} ${a.name}`),
-        "Components:", brief(bp.components.filter(c => ["backend", "gateway", "auth", "worker"].includes(c.kind)), c => `${c.id} ${c.name} (${c.kind})`),
-        "Collections:", brief(bp.collections, c => `${c.id} ${c.name}: ${c.fields.map(f => f.name).join(", ")}`)
-      ].join("\n");
-      const out = await chatJson({ system: P.SYSTEM, user: P.endpointPrompt(specText, ctx), schema: P.EndpointSchema, signal, onUsage, maxTokens: Math.max(config.OPENROUTER_MAX_TOKENS, 8000) });
+      const ctx = P.quoted("context", [
+        "Requirements:", lines(bp.requirements, r => `${r.id} ${r.title}`),
+        "Actors:", lines(bp.actors, a => `${a.id} ${a.name}`),
+        "Components:", lines(bp.components.filter(c => ["backend", "gateway", "auth", "worker"].includes(c.kind)), c => `${c.id} ${c.name} (${c.kind})`),
+        "Collections:", lines(bp.collections, c => `${c.id} ${c.name}: ${c.fields.map(f => f.name).join(", ")}`)
+      ].join("\n"));
+      const out = await ask({ user: P.endpointPrompt(specText, ctx), schema: P.EndpointSchema, maxTokens: Math.max(config.OPENROUTER_MAX_TOKENS, 8000) });
       Object.assign(bp, assembleEndpoints(out, bp, notes));
       return `${bp.endpoints.length} endpoints`;
     });
 
     await stage("architecture", async () => {
-      const ctx = [
-        "Requirements:", brief(bp.requirements, r => `${r.id} ${r.title}`),
-        "Actors:", brief(bp.actors, a => `${a.id} ${a.name}`),
-        "Endpoints:", brief(bp.endpoints, e => `${e.id} ${e.method} ${e.path} — ${e.summary}`)
-      ].join("\n");
-      const out = await chatJson({ system: P.SYSTEM, user: P.behaviourPrompt(specText, ctx), schema: P.BehaviourSchema, signal, onUsage });
+      const ctx = P.quoted("context", [
+        "Requirements:", lines(bp.requirements, r => `${r.id} ${r.title}`),
+        "Actors:", lines(bp.actors, a => `${a.id} ${a.name}`),
+        "Endpoints:", lines(bp.endpoints, e => `${e.id} ${e.method} ${e.path} — ${e.summary}`)
+      ].join("\n"));
+      const out = await ask({ user: P.behaviourPrompt(specText, ctx), schema: P.BehaviourSchema });
       Object.assign(bp, assembleBehaviour(out, bp, notes));
       for (const n of notes.slice(0, 20)) await log("architecture", "warn", n);
       if (notes.length > 20) await log("architecture", "warn", `…and ${notes.length - 20} more normalisation notes.`);
@@ -192,36 +319,29 @@ async function execute(runId, project, ownerId, signal) {
       for (const s of report.suites) {
         await log("validation", s.verification === "unverified" ? "warn" : "info", `${s.name}: ${s.verification.replace("_", " ")} (${s.passed}/${s.evaluated} rules passed${s.notEvaluated ? `, ${s.notEvaluated} not evaluated` : ""})`);
       }
-      return `${report.status.replace("_", " ")}, health ${report.health}% — ${report.counts.errors} errors, ${report.counts.warnings} warnings, ${report.repairs.length} repairs proposed`;
+      return `${report.status.replace("_", " ")}, health ${report.health}%, coverage ${report.coverage.percent}% — ${report.counts.errors} errors, ${report.counts.warnings} warnings, ${report.repairs.length} repairs proposed`;
     });
 
-    let version;
-    await stage("compile", async () => {
-      const r = await createRevision(project._id, ownerId, {
-        blueprint: final, source: "generate",
-        summary: `Generated from specification (${report.status}, health ${report.health}%)`,
-        specification: spec, generationRun: runId
-      });
-      version = r.version;
-      await GenerationRun.updateOne({ _id: runId }, { revision: r.revision._id, version });
-      return `Saved as v${version}`;
+    await begin("compile");
+    const { revision, version } = await createRevision(projectId, ownerId, {
+      blueprint: final, source: "generate",
+      summary: `Generated from specification (${report.status}, health ${report.health}%)`,
+      specification: spec, generationRun: runId
     });
-
-    await GenerationRun.updateOne({ _id: runId }, { status: "succeeded", finishedAt: new Date(), usage });
-    logActivity(ownerId, "blueprint.generated", `Generated blueprint v${version}`, { project, meta: { version, status: report.status } });
-    emit("done", { status: "succeeded", version });
-  } catch (err) {
-    const cancelled = signal.aborted || err?.code === "cancelled";
-    const message = cancelled ? "Generation was cancelled." : err?.message || "Generation failed.";
-    if (current) await setStage(current, "failed", message).catch(() => {});
-    await log(current, "error", message).catch(() => {});
+    // The version exists now, so the run succeeded, even if someone pressed Stop a moment ago.
+    const detail = `Saved as v${version}`, at = new Date();
     await GenerationRun.updateOne({ _id: runId }, {
-      status: cancelled ? "cancelled" : "failed", finishedAt: new Date(), usage,
-      error: { message, stage: current, retryable: err instanceof AiError ? err.retryable : true }
-    }).catch(() => {});
-    // Project keeps its previous head if it had one; otherwise it is marked failed.
-    await Project.updateOne({ _id: project._id }, [{ $set: { status: { $cond: [{ $gt: ["$headVersion", 0] }, "ready", "failed"] } } }], { updatePipeline: true }).catch(() => {});
-    logActivity(ownerId, "blueprint.failed", `Generation ${cancelled ? "cancelled" : "failed"}: ${message}`.slice(0, 400), { project });
-    emit("done", { status: cancelled ? "cancelled" : "failed", error: { message, stage: current } });
+      $set: { status: "succeeded", finishedAt: at, revision: revision._id, version, checkpoint: null, "stages.$[last].status": "completed", "stages.$[last].finishedAt": at, "stages.$[last].detail": detail },
+      $unset: { active: 1, error: 1 }
+    }, { arrayFilters: [{ "last.id": "compile" }] });
+    emit("stage", { stage: { id: "compile", status: "completed", detail, at } });
+    emit("done", { status: "succeeded", version });
+    logActivity(ownerId, "blueprint.generated", `Generated blueprint v${version}`, { project: await Project.findById(projectId, { name: 1 }), meta: { version, status: report.status } });
+  } catch (err) {
+    // Cancelled runs are already closed, and handed-over runs belong to another server now.
+    if (["cancelled", "lost", "shutdown"].includes(signal.reason)) return;
+    const message = signal.reason === "timeout" ? `This took longer than ${config.GENERATION_TIMEOUT_MIN} minutes, so it was stopped.` : redactSecrets(err?.message || "Generation failed.");
+    await log(current, "error", message).catch(() => {});
+    await finish(runId, "failed", { message, stage: current, retryable: err instanceof AiError ? err.retryable : true }, { worker: WORKER });
   }
 }

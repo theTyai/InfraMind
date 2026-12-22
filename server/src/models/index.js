@@ -13,6 +13,7 @@
  *   revisions        immutable blueprint snapshots, one per version (unique project+version)
  *   generation_runs  AI pipeline runs with stage status and logs (replayed over SSE)
  *   change_requests  proposed patches with impact + compiler verdict, accepted/rejected
+ *   idempotency_keys answers to requests that carried an Idempotency-Key, TTL 24 hours
  *   activities       per-user activity feed, TTL 180 days
  */
 import mongoose from "mongoose";
@@ -41,9 +42,11 @@ export const User = models.User || model("User", userSchema, "users");
 const sessionSchema = new Schema({
   user: { type: ObjectId, ref: "User", required: true, index: true },
   tokenHash: { type: String, required: true, unique: true },
+  // Every refresh replaces the token but keeps the family, so a stolen copy can end the whole chain.
+  family: { type: ObjectId, default: null, index: true },
+  usedAt: { type: Date, default: null },
   userAgent: { type: String, maxlength: 300, default: "" },
-  expiresAt: { type: Date, required: true },
-  rotatedAt: { type: Date, default: null }
+  expiresAt: { type: Date, required: true }
 }, { timestamps: true });
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const Session = models.Session || model("Session", sessionSchema, "sessions");
@@ -78,6 +81,7 @@ const compilerSummarySchema = new Schema({
   passed: { type: Number, default: 0 },
   evaluated: { type: Number, default: 0 },
   rules: { type: Number, default: 0 },
+  coverage: { type: Number, default: null },
   compilerVersion: { type: String, default: "" }
 }, { _id: false });
 
@@ -90,7 +94,6 @@ const projectSchema = new Schema({
   status: { type: String, enum: ["draft", "generating", "ready", "failed"], default: "draft" },
   headRevision: { type: ObjectId, ref: "Revision", default: null },
   headVersion: { type: Number, default: 0 },
-  revisionCounter: { type: Number, default: 0 },
   stats: { type: Schema.Types.Mixed, default: null },
   compiler: { type: compilerSummarySchema, default: () => ({}) },
   lastOpenedAt: { type: Date, default: null },
@@ -120,6 +123,9 @@ const revisionSchema = new Schema({
   generationRun: { type: ObjectId, ref: "GenerationRun", default: null }
 }, { timestamps: { createdAt: true, updatedAt: false }, minimize: false });
 revisionSchema.index({ project: 1, version: -1 }, { unique: true });
+// One change or generation can only ever become one version, however often it is retried.
+revisionSchema.index({ changeRequest: 1 }, { unique: true, partialFilterExpression: { changeRequest: { $type: "objectId" } } });
+revisionSchema.index({ generationRun: 1 }, { unique: true, partialFilterExpression: { generationRun: { $type: "objectId" } } });
 const immutable = function () { throw new Error("Revisions are immutable."); };
 for (const hook of ["updateOne", "updateMany", "findOneAndUpdate", "replaceOne", "findOneAndReplace"]) revisionSchema.pre(hook, immutable);
 export const Revision = models.Revision || model("Revision", revisionSchema, "revisions");
@@ -134,18 +140,30 @@ const runSchema = new Schema({
     _id: false,
     id: String, label: String,
     status: { type: String, enum: ["pending", "active", "completed", "failed", "skipped"], default: "pending" },
-    startedAt: Date, finishedAt: Date, detail: String
+    startedAt: Date, finishedAt: Date, detail: String,
+    calls: { type: Number, default: 0 }, promptTokens: { type: Number, default: 0 }, completionTokens: { type: Number, default: 0 }, cost: { type: Number }
   }],
   logs: [{ _id: false, at: Date, stage: String, level: { type: String, enum: ["info", "success", "warn", "error"] }, message: String }],
   error: { message: String, stage: String, retryable: Boolean },
+  // Present only while queued or running, so an index can allow one such run per project.
+  active: { type: Boolean },
+  // The server working on it renews the lease; when it lapses another server may take over.
+  worker: { type: String, default: null },
+  leaseUntil: { type: Date, default: null },
+  recoveries: { type: Number, default: 0 },
+  // The specification as it was at the start, and everything the finished stages produced.
+  specification: { type: Schema.Types.Mixed, default: null },
+  checkpoint: { type: Schema.Types.Mixed, default: null },
   // What has been worked out so far, so the screen can draw it while the run continues.
   preview: { type: Schema.Types.Mixed, default: null },
-  usage: { promptTokens: { type: Number, default: 0 }, completionTokens: { type: Number, default: 0 } },
+  usage: { promptTokens: { type: Number, default: 0 }, completionTokens: { type: Number, default: 0 }, cost: { type: Number } },
   revision: { type: ObjectId, ref: "Revision", default: null },
   version: { type: Number, default: null },
   startedAt: Date,
   finishedAt: Date
-}, { timestamps: true });
+}, { timestamps: true, minimize: false });
+runSchema.index({ project: 1 }, { name: "one_active_run", unique: true, partialFilterExpression: { active: true } });
+runSchema.index({ active: 1, leaseUntil: 1 });
 export const GenerationRun = models.GenerationRun || model("GenerationRun", runSchema, "generation_runs");
 
 // ─── change requests ────────────────────────────────────────────────────────
@@ -158,7 +176,7 @@ const changeSchema = new Schema({
   rationale: { type: String, maxlength: 4000, default: "" },
   ops: { type: Schema.Types.Mixed, required: true },
   diff: { added: Number, modified: Number, removed: Number, description: String },
-  impact: { direct: Number, transitive: Number, potential: Number, risk: String },
+  impact: { direct: Number, transitive: Number, potential: Number, breaking: Number, risk: String },
   compilerBefore: { type: compilerSummarySchema, default: () => ({}) },
   compilerAfter: { type: compilerSummarySchema, default: () => ({}) },
   status: { type: String, enum: ["proposed", "accepted", "rejected", "stale"], default: "proposed" },
@@ -168,6 +186,20 @@ const changeSchema = new Schema({
 changeSchema.set("minimize", false);
 changeSchema.index({ project: 1, createdAt: -1 });
 export const ChangeRequest = models.ChangeRequest || model("ChangeRequest", changeSchema, "change_requests");
+
+// ─── idempotency keys ───────────────────────────────────────────────────────
+const idempotencySchema = new Schema({
+  owner: { type: ObjectId, required: true },
+  key: { type: String, required: true, maxlength: 200 },
+  request: { type: String, required: true },
+  lockedUntil: { type: Date, required: true },
+  status: { type: Number, default: null },
+  body: { type: Schema.Types.Mixed, default: null },
+  expiresAt: { type: Date, required: true }
+}, { minimize: false });
+idempotencySchema.index({ owner: 1, key: 1 }, { unique: true });
+idempotencySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const IdempotencyKey = models.IdempotencyKey || model("IdempotencyKey", idempotencySchema, "idempotency_keys");
 
 // ─── activity feed ──────────────────────────────────────────────────────────
 const activitySchema = new Schema({

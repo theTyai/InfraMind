@@ -8,6 +8,7 @@ import { dbReady } from "./db.js";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import workspaceRoutes from "./routes/workspace.js";
+import { sameOriginOnly } from "./middleware/csrf.js";
 import { errorHandler, notFoundHandler } from "./lib/http.js";
 
 export function createApp() {
@@ -15,10 +16,14 @@ export function createApp() {
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: "same-site" } }));
-  app.use(cors({ origin: config.CLIENT_ORIGIN.split(",").map(s => s.trim()), credentials: true }));
-  app.use(express.json({ limit: "2mb" }));
+  app.use(cors({ origin: config.CLIENT_ORIGIN.split(",").map(s => s.trim()), credentials: true, exposedHeaders: ["Idempotency-Replayed", "Retry-After"] }));
+  // Whole blueprints arrive only when importing or changing a project; everything else is small.
+  const small = express.json({ limit: "200kb" }), large = express.json({ limit: "2mb" });
+  app.use((req, res, next) => (/^\/api\/projects\/(import|[^/]+\/changes)\/?$/.test(req.path) ? large : small)(req, res, next));
   app.use(cookieParser());
   app.use("/api", rateLimit({ windowMs: 60_000, limit: config.isTest ? 10_000 : 300, standardHeaders: true, legacyHeaders: false }));
+
+  app.use("/api", sameOriginOnly);
 
   app.get("/api/health", (_req, res) => res.status(dbReady() ? 200 : 503).json({
     status: dbReady() ? "ok" : "degraded",

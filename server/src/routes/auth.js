@@ -4,10 +4,11 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { config } from "../config.js";
-import { User, Session, PasswordReset, Project, Revision, GenerationRun, ChangeRequest, Activity } from "../models/index.js";
+import { User, Session, PasswordReset, Project, Revision, GenerationRun, ChangeRequest, IdempotencyKey, Activity } from "../models/index.js";
 import { HttpError, parse } from "../lib/http.js";
-import { REFRESH_COOKIE, clearCookies, hashToken, optionalAuth, requireAuth, setCookies, signAccess, startSession } from "../middleware/auth.js";
+import { REFRESH_COOKIE, clearCookies, hashToken, optionalAuth, requireAuth, startSession } from "../middleware/auth.js";
 import { logActivity } from "../services/activity.js";
+import { cancelRun } from "../services/pipeline.js";
 
 const router = Router();
 
@@ -49,24 +50,47 @@ router.post("/signin", limiter, async (req, res) => {
   res.json({ user: user.toSafe() });
 });
 
-/** Rotate the refresh token: old session is deleted, a new one issued. Reuse of a rotated token fails. */
+/**
+ * Rotate the refresh token. Each token works once: it is marked as used and a
+ * new one of the same family replaces it. If a used token shows up again, two
+ * people hold it, so the whole family is signed out. A short grace period lets
+ * two tabs refresh at the same moment.
+ */
 router.post("/refresh", async (req, res) => {
   const token = req.cookies?.[REFRESH_COOKIE];
   if (!token) throw new HttpError(401, "No session.");
-  const session = await Session.findOneAndDelete({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } });
-  if (!session) { clearCookies(res); throw new HttpError(401, "Your session has expired. Please sign in again."); }
+  const now = new Date();
+  const tokenHash = hashToken(token);
+  const expired = () => { clearCookies(res); return new HttpError(401, "Your session has expired. Please sign in again."); };
+  let session = await Session.findOneAndUpdate({ tokenHash, usedAt: null, expiresAt: { $gt: now } }, { usedAt: now });
+  if (!session) {
+    session = await Session.findOne({ tokenHash, expiresAt: { $gt: now } });
+    if (!session) throw expired();
+    if (now - session.usedAt >= config.REFRESH_REUSE_GRACE_SEC * 1000) {
+      const family = session.family || session._id;
+      await Session.deleteMany({ user: session.user, $or: [{ _id: family }, { family }] });
+      logActivity(session.user, "account.session_ended", "Signed out one of your sessions because its sign-in was used twice");
+      throw expired();
+    }
+  }
   const user = await User.findById(session.user);
   if (!user) { clearCookies(res); throw new HttpError(401, "Account not found."); }
-  const refresh = crypto.randomBytes(48).toString("base64url");
-  const expiresAt = new Date(Date.now() + config.REFRESH_TOKEN_TTL_DAYS * 864e5);
-  await Session.create({ user: user._id, tokenHash: hashToken(refresh), userAgent: session.userAgent, expiresAt, rotatedAt: new Date() });
-  setCookies(res, signAccess(user._id), refresh, expiresAt);
+  await startSession(res, user, session.userAgent, session.family || session._id);
+  // Signing out or a reuse elsewhere may have ended the family while we were busy.
+  if (!await Session.exists({ _id: session._id })) {
+    await Session.deleteMany({ user: user._id, family: session.family || session._id });
+    throw expired();
+  }
   res.json({ user: user.toSafe() });
 });
 
 router.post("/signout", async (req, res) => {
   const token = req.cookies?.[REFRESH_COOKIE];
-  if (token) await Session.deleteOne({ tokenHash: hashToken(token) });
+  const session = token && await Session.findOne({ tokenHash: hashToken(token) });
+  if (session) {
+    const family = session.family || session._id;
+    await Session.deleteMany({ user: session.user, $or: [{ _id: family }, { family }] });
+  }
   clearCookies(res);
   res.json({ ok: true });
 });
@@ -75,7 +99,7 @@ router.get("/session", optionalAuth, async (req, res) => {
   const user = req.userId ? await User.findById(req.userId) : null;
   res.json({
     user: user ? user.toSafe() : null,
-    ai: { configured: config.aiConfigured, model: user && config.aiConfigured ? config.OPENROUTER_MODEL : null }
+    ai: { configured: config.aiConfigured, model: user && config.aiConfigured ? config.OPENROUTER_MODEL : null, models: user && config.aiConfigured ? config.models : [] }
   });
 });
 
@@ -119,6 +143,7 @@ router.post("/forgot-password", limiter, async (req, res) => {
   const user = await User.findOne({ email: body.email });
   if (user) {
     const token = crypto.randomBytes(32).toString("base64url");
+    await PasswordReset.deleteMany({ user: user._id, usedAt: null }); // only the newest link works
     await PasswordReset.create({ user: user._id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 30 * 60_000) });
     const link = `${config.APP_URL}/reset-password?token=${token}`;
     if (!config.isProd) console.log(`[auth] Password reset link for ${user.email}: ${link}`);
@@ -147,9 +172,10 @@ router.delete("/me", requireAuth, limiter, async (req, res) => {
   const user = await User.findById(req.userId).select("+passwordHash");
   if (!user || !(await user.verifyPassword(body.password))) throw new HttpError(400, "Password is incorrect.", { password: ["Password is incorrect."] });
   const owner = user._id;
+  for (const run of await GenerationRun.find({ owner, active: true }, { _id: 1 })) await cancelRun(run._id);
   await Promise.all([
     Project.deleteMany({ owner }), Revision.deleteMany({ owner }), GenerationRun.deleteMany({ owner }),
-    ChangeRequest.deleteMany({ owner }), Activity.deleteMany({ owner }), Session.deleteMany({ user: owner }), PasswordReset.deleteMany({ user: owner })
+    ChangeRequest.deleteMany({ owner }), IdempotencyKey.deleteMany({ owner }), Activity.deleteMany({ owner }), Session.deleteMany({ user: owner }), PasswordReset.deleteMany({ user: owner })
   ]);
   await user.deleteOne();
   clearCookies(res);

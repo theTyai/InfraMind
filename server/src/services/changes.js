@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { applyPatch, analyzeImpact, PatchError, ARTIFACT_COLLECTIONS } from "@inframind/engine";
+import { applyPatch, analyzeImpact, PatchError, redactSecrets, ARTIFACT_COLLECTIONS } from "@inframind/engine";
 import { chatJson, AiError } from "./ai/openrouter.js";
-import { SYSTEM } from "./ai/prompts.js";
+import { quoted, SYSTEM } from "./ai/prompts.js";
 
 const OpsResponse = z.object({
   rationale: z.string().default(""),
@@ -18,10 +18,10 @@ const COLLECTIONS = ARTIFACT_COLLECTIONS.map(c => `${c.key} (${c.prefix}-…)`).
 
 function prompt(bp, request) {
   return `Current blueprint (canonical JSON):
-${JSON.stringify(bp)}
+${quoted("blueprint", JSON.stringify(bp))}
 
 Requested change:
-"""${request}"""
+${quoted("request", request)}
 
 Express the change as a minimal list of patch operations on the blueprint.
 Operations:
@@ -50,5 +50,5 @@ export async function proposeAiChange(bp, request, { signal } = {}) {
       throw new AiError(`The AI could not produce a valid patch: ${err2.message}`, { code: "invalid_patch" });
     }
   }
-  return { rationale: res.rationale, ops: res.ops, analysis: analyzeImpact(bp, res.ops) };
+  return { rationale: redactSecrets(res.rationale), ops: res.ops, analysis: analyzeImpact(bp, res.ops) };
 }

@@ -7,8 +7,9 @@ import { config } from "../config.js";
 import { Project, Revision, GenerationRun, ChangeRequest } from "../models/index.js";
 import { HttpError, parse, assertObjectId, notFound } from "../lib/http.js";
 import { requireAuth } from "../middleware/auth.js";
-import { createRevision, loadRevision } from "../services/revisions.js";
-import { startGeneration, subscribe, cancelRun, isActive, STAGES } from "../services/pipeline.js";
+import { idempotent } from "../middleware/idempotency.js";
+import { createRevision, loadProject, loadRevision } from "../services/revisions.js";
+import { startGeneration, resumeGeneration, canResume, subscribe, cancelRun, isActive, FINISHED, STAGES } from "../services/pipeline.js";
 import { proposeAiChange } from "../services/changes.js";
 import { logActivity } from "../services/activity.js";
 
@@ -42,9 +43,7 @@ const summary = (p) => ({
 
 async function ownedProject(req) {
   assertObjectId(req.params.id, "project ID");
-  const p = await Project.findOne({ _id: req.params.id, owner: req.userId });
-  if (!p) throw notFound("Project not found.");
-  return p;
+  return loadProject(req.params.id, req.userId);
 }
 
 // ─── list / create ──────────────────────────────────────────────────────────
@@ -72,7 +71,7 @@ router.get("/", async (req, res) => {
   res.json({ projects: items.map(summary), total, page: q.page, limit: q.limit });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", idempotent, async (req, res) => {
   const body = parse(z.object({
     name: z.string().trim().min(1, "Give your project a name.").max(120),
     description: z.string().trim().max(600).default(""),
@@ -85,26 +84,26 @@ router.post("/", async (req, res) => {
 });
 
 /** Start a project from a prebuilt template: the template blueprint becomes v1. No AI involved. */
-router.post("/from-template", async (req, res) => {
+router.post("/from-template", idempotent, async (req, res) => {
   const body = parse(z.object({ slug: z.string(), name: z.string().trim().min(1).max(120).optional() }), req.body);
   const demo = getDemo(body.slug);
   if (!demo) throw notFound("Template not found.");
   const bp = structuredClone(demo.blueprint);
   if (body.name) bp.project.name = body.name;
   const project = await Project.create({ owner: req.userId, name: bp.project.name, description: bp.project.summary.slice(0, 600), template: demo.slug, specification: { description: bp.project.summary } });
-  await createRevision(project._id, req.userId, { blueprint: bp, source: "import", summary: `Created from the ${demo.blueprint.project.name} template`, preserveName: true });
+  await createRevision(project._id, req.userId, { blueprint: bp, source: "import", summary: `Created from the ${demo.blueprint.project.name} template` });
   logActivity(req.userId, "project.created", `Created ${project.name} from the ${demo.blueprint.project.name} template`, { project });
   res.status(201).json({ project: summary(await Project.findById(project._id)) });
 });
 
-router.post("/import", async (req, res) => {
+router.post("/import", idempotent, async (req, res) => {
   const body = parse(z.object({ blueprint: z.unknown(), name: z.string().trim().max(120).optional() }), req.body);
   const r = safeParseBlueprint(body.blueprint);
   if (!r.success) throw new HttpError(400, "That file is not a valid InfraMind blueprint.", { blueprint: r.error.issues.slice(0, 5).map(i => `${i.path.join(".")}: ${i.message}`) });
   const bp = r.data;
   if (body.name) bp.project.name = body.name;
   const project = await Project.create({ owner: req.userId, name: bp.project.name.slice(0, 120), description: (bp.project.summary || "").slice(0, 600) });
-  await createRevision(project._id, req.userId, { blueprint: bp, source: "import", summary: "Imported blueprint", preserveName: true });
+  await createRevision(project._id, req.userId, { blueprint: bp, source: "import", summary: "Imported blueprint" });
   logActivity(req.userId, "project.created", `Imported ${project.name}`, { project });
   res.status(201).json({ project: summary(await Project.findById(project._id)) });
 });
@@ -116,7 +115,7 @@ router.get("/:id", async (req, res) => {
   await Project.updateOne({ _id: project._id }, { lastOpenedAt: project.lastOpenedAt }, { timestamps: false });
   const [revision, lastRun] = await Promise.all([
     project.headVersion ? Revision.findOne({ project: project._id, version: project.headVersion }).lean() : null,
-    GenerationRun.findOne({ project: project._id }).sort({ createdAt: -1 }).select("-logs").lean()
+    GenerationRun.findOne({ project: project._id }).sort({ createdAt: -1 }).select("-logs -checkpoint").lean()
   ]);
   res.json({
     project: { ...summary(project), specification: project.specification },
@@ -133,17 +132,20 @@ router.patch("/:id", async (req, res) => {
     specification: SpecSchema.optional(),
     archived: z.boolean().optional()
   }), req.body);
-  if (body.name !== undefined) project.name = body.name;
-  if (body.description !== undefined) project.description = body.description;
-  if (body.specification) project.specification = { ...(project.specification?.toObject?.() || {}), ...body.specification };
-  if (body.archived !== undefined) project.archivedAt = body.archived ? new Date() : null;
-  await project.save();
-  res.json({ project: { ...summary(project), specification: project.specification } });
+  // Set only what was sent, field by field, so two open tabs do not undo each other's edits.
+  const set = {};
+  if (body.name !== undefined) set.name = body.name;
+  if (body.description !== undefined) set.description = body.description;
+  for (const [key, value] of Object.entries(body.specification || {})) set[`specification.${key}`] = value;
+  if (body.archived !== undefined) set.archivedAt = body.archived ? new Date() : null;
+  const saved = await Project.findOneAndUpdate({ _id: project._id, owner: req.userId }, { $set: set }, { returnDocument: "after" });
+  if (!saved) throw notFound("Project not found.");
+  res.json({ project: { ...summary(saved), specification: saved.specification } });
 });
 
 router.delete("/:id", async (req, res) => {
   const project = await ownedProject(req);
-  for (const run of await GenerationRun.find({ project: project._id, status: { $in: ["queued", "running"] } }, { _id: 1 })) cancelRun(run._id);
+  for (const run of await GenerationRun.find({ project: project._id, active: true }, { _id: 1 })) await cancelRun(run._id);
   await Promise.all([
     Revision.deleteMany({ project: project._id }),
     GenerationRun.deleteMany({ project: project._id }),
@@ -154,12 +156,12 @@ router.delete("/:id", async (req, res) => {
   res.status(204).end();
 });
 
-router.post("/:id/duplicate", async (req, res) => {
+router.post("/:id/duplicate", idempotent, async (req, res) => {
   const src = await ownedProject(req);
   const copy = await Project.create({ owner: req.userId, name: `${src.name} (copy)`.slice(0, 120), description: src.description, specification: src.specification, template: src.template });
   if (src.headVersion) {
     const head = await Revision.findOne({ project: src._id, version: src.headVersion }).lean();
-    await createRevision(copy._id, req.userId, { blueprint: head.blueprint, source: "import", summary: `Duplicated from ${src.name} v${src.headVersion}`, preserveName: true });
+    await createRevision(copy._id, req.userId, { blueprint: head.blueprint, source: "import", summary: `Duplicated from ${src.name} v${src.headVersion}` });
   }
   logActivity(req.userId, "project.created", `Duplicated ${src.name}`, { project: copy });
   res.status(201).json({ project: summary(await Project.findById(copy._id)) });
@@ -190,7 +192,7 @@ router.get("/:id/revisions/:version", async (req, res) => {
 });
 
 /** Restoring never rewrites history: it appends a new revision with the old content. */
-router.post("/:id/revisions/:version/restore", async (req, res) => {
+router.post("/:id/revisions/:version/restore", idempotent, async (req, res) => {
   const project = await ownedProject(req);
   const version = parse(z.coerce.number().int().min(1), req.params.version, "Invalid version.");
   const rev = await Revision.findOne({ project: project._id, version }).lean();
@@ -198,7 +200,7 @@ router.post("/:id/revisions/:version/restore", async (req, res) => {
   if (version === project.headVersion) throw new HttpError(400, "That version is already current.");
   const { revision } = await createRevision(project._id, req.userId, {
     blueprint: rev.blueprint, source: "restore", summary: `Restored content of v${version}`,
-    specification: rev.specification, expectedHeadVersion: project.headVersion, preserveName: true
+    specification: rev.specification, expectedHeadVersion: project.headVersion
   });
   logActivity(req.userId, "revision.restored", `Restored v${version} as v${revision.version}`, { project });
   res.status(201).json({ revision: revisionView(revision.toObject(), true) });
@@ -207,28 +209,38 @@ router.post("/:id/revisions/:version/restore", async (req, res) => {
 // ─── generation (SSE) ───────────────────────────────────────────────────────
 function runView(r) {
   return {
-    id: String(r._id), status: r.status, model: r.model, stages: r.stages, logs: r.logs || [], error: r.error?.message ? r.error : null,
+    id: String(r._id), status: r.status, model: r.model, resumable: canResume(r), recoveries: r.recoveries || 0, stages: r.stages, logs: r.logs || [], error: r.error?.message ? r.error : null,
     preview: r.preview || null, usage: r.usage, version: r.version, createdAt: r.createdAt, startedAt: r.startedAt, finishedAt: r.finishedAt
   };
 }
 
-router.post("/:id/generations", aiLimiter, async (req, res) => {
+router.post("/:id/generations", idempotent, aiLimiter, async (req, res) => {
   const project = await ownedProject(req);
   if (!config.aiConfigured) throw new HttpError(503, "AI generation is not configured on this server. Set OPENROUTER_API_KEY in server/.env and restart. You can still start from a template or import a blueprint.", { code: ["ai_not_configured"] });
   const desc = project.specification?.description || "";
   if (desc.trim().length < 30) throw new HttpError(400, "Describe your application in at least 30 characters before generating.", { description: ["Describe your application in at least 30 characters."] });
-  const running = await GenerationRun.findOne({ project: project._id, status: { $in: ["queued", "running"] } });
-  if (running && isActive(running._id)) throw new HttpError(409, "A generation is already running for this project.", { runId: [String(running._id)] });
-  if (running) await GenerationRun.updateOne({ _id: running._id }, { status: "failed", error: { message: "Interrupted by a server restart.", retryable: true } });
-  const run = await startGeneration({ project, ownerId: req.userId });
+  const { model } = parse(z.object({ model: z.enum(config.models).default(config.OPENROUTER_MODEL) }), req.body ?? {}, "Choose one of the models this server offers.");
+  const run = await startGeneration({ project, ownerId: req.userId, model });
   logActivity(req.userId, "blueprint.generation_started", "Started blueprint generation", { project });
   res.status(202).json({ run: runView(run.toObject()), stages: STAGES });
+});
+
+/** Continue a failed or stopped run. Finished stages are kept, so only the rest is paid for. */
+router.post("/:id/generations/:runId/resume", idempotent, aiLimiter, async (req, res) => {
+  const project = await ownedProject(req);
+  assertObjectId(req.params.runId, "run ID");
+  if (!config.aiConfigured) throw new HttpError(503, "AI generation is not configured on this server.", { code: ["ai_not_configured"] });
+  const run = await GenerationRun.findOne({ _id: req.params.runId, project: project._id });
+  if (!run) throw notFound("Run not found.");
+  const next = await resumeGeneration(run);
+  logActivity(req.userId, "blueprint.generation_started", "Continued blueprint generation", { project });
+  res.status(202).json({ run: runView(next.toObject()), stages: STAGES });
 });
 
 router.get("/:id/generations/:runId", async (req, res) => {
   const project = await ownedProject(req);
   assertObjectId(req.params.runId, "run ID");
-  const run = await GenerationRun.findOne({ _id: req.params.runId, project: project._id }).lean();
+  const run = await GenerationRun.findOne({ _id: req.params.runId, project: project._id }).select("-checkpoint").lean();
   if (!run) throw notFound("Run not found.");
   res.json({ run: runView(run) });
 });
@@ -236,56 +248,61 @@ router.get("/:id/generations/:runId", async (req, res) => {
 router.post("/:id/generations/:runId/cancel", async (req, res) => {
   const project = await ownedProject(req);
   assertObjectId(req.params.runId, "run ID");
-  const run = await GenerationRun.findOne({ _id: req.params.runId, project: project._id });
-  if (!run) throw notFound("Run not found.");
-  const cancelled = cancelRun(run._id);
+  if (!await GenerationRun.exists({ _id: req.params.runId, project: project._id })) throw notFound("Run not found.");
+  const cancelled = await cancelRun(req.params.runId);
   res.json({ cancelled });
 });
 
 /**
- * Server-Sent Events. First replays the persisted state (so a refresh or a
- * late subscriber sees everything), then streams live events until done.
+ * Server-Sent Events. Starts with the saved state, so a refresh or a dropped
+ * connection misses nothing, then streams live events until the run ends. When
+ * another server is doing the work, or a restarted one is about to take over,
+ * the saved state is sent again whenever it changes.
  */
 router.get("/:id/generations/:runId/events", async (req, res) => {
   const project = await ownedProject(req);
   assertObjectId(req.params.runId, "run ID");
-  const run = await GenerationRun.findOne({ _id: req.params.runId, project: project._id }).lean();
-  if (!run) throw notFound("Run not found.");
+  const load = () => GenerationRun.findOne({ _id: req.params.runId, project: project._id }).select("-checkpoint").lean();
+  if (!await load()) throw notFound("Run not found.");
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
-  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  let unsubscribe = () => {};
-  const finished = ["succeeded", "failed", "cancelled"].includes(run.status);
-  if (!finished && isActive(run._id)) {
-    // Subscribe before snapshotting so nothing slips between the two.
-    const buffer = [];
-    let live = false;
-    unsubscribe = subscribe(run._id, (evt) => {
-      if (!live) return buffer.push(evt);
-      send(evt.type, evt);
-      if (evt.type === "done") { unsubscribe(); res.end(); }
-    });
-    const fresh = await GenerationRun.findById(run._id).lean();
-    send("snapshot", { run: runView(fresh) });
-    live = true;
-    const known = new Set(fresh.logs.map(l => `${+new Date(l.at)}|${l.message}`));
-    for (const evt of buffer) {
-      if (evt.type === "log" && known.has(`${+new Date(evt.log.at)}|${evt.log.message}`)) continue;
-      send(evt.type, evt);
-      if (evt.type === "done") { unsubscribe(); return res.end(); }
-    }
-    if (["succeeded", "failed", "cancelled"].includes(fresh.status)) {
-      send("done", { type: "done", status: fresh.status, version: fresh.version, error: fresh.error?.message ? fresh.error : null });
-      unsubscribe();
-      return res.end();
-    }
-    const heartbeat = setInterval(() => res.write(": ping\n\n"), 15000);
-    req.on("close", () => { clearInterval(heartbeat); unsubscribe(); });
-  } else {
+
+  let timer = null, ended = false, sentAt = 0;
+  const send = (event, data) => { if (!ended) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  const close = () => { if (ended) return; ended = true; clearInterval(timer); unsubscribe(); res.end(); };
+  const snapshot = (run) => {
+    sentAt = +run.updatedAt;
     send("snapshot", { run: runView(run) });
-    const status = finished ? run.status : "failed";
-    send("done", { type: "done", status, version: run.version, error: run.error?.message ? run.error : (finished ? null : { message: "This run was interrupted (server restarted). Start a new generation." }) });
-    res.end();
-  }
+    if (!FINISHED.includes(run.status)) return;
+    send("done", { type: "done", status: run.status, version: run.version, error: run.error?.message ? run.error : null });
+    close();
+  };
+  // Listen before reading the saved state, so nothing slips between the two.
+  let waiting = [];
+  const live = (evt) => {
+    if (waiting) return waiting.push(evt);
+    send(evt.type, evt);
+    if (evt.type === "done") close();
+  };
+  const unsubscribe = subscribe(req.params.runId, live);
+  req.on("close", close);
+
+  const first = await load();
+  if (!first) return close();
+  snapshot(first);
+  const known = new Set(first.logs.map(l => `${+new Date(l.at)}|${l.message}`));
+  const early = waiting;
+  waiting = null;
+  for (const evt of early) if (evt.type !== "log" || !known.has(`${+new Date(evt.log.at)}|${evt.log.message}`)) live(evt);
+  if (ended) return;
+
+  let beats = 0;
+  timer = setInterval(async () => {
+    if ((beats += 1) % 8 === 0) send("ping", {});
+    if (isActive(req.params.runId)) return;
+    const run = await load().catch(() => undefined);
+    if (run === null) close();
+    else if (run && !ended && +run.updatedAt !== sentAt) snapshot(run);
+  }, 2000);
 });
 
 // ─── change requests ────────────────────────────────────────────────────────
@@ -302,7 +319,7 @@ const ChangeBody = z.discriminatedUnion("mode", [
   z.object({ mode: z.enum(["manual", "repair"]), title: z.string().trim().max(400).default(""), ops: z.array(z.record(z.string(), z.any())).min(1).max(200) })
 ]);
 
-router.post("/:id/changes", async (req, res, next) => {
+router.post("/:id/changes", idempotent, async (req, res, next) => {
   if (req.body?.mode === "ai") return aiLimiter(req, res, next);
   next();
 }, async (req, res) => {
@@ -327,7 +344,7 @@ router.post("/:id/changes", async (req, res, next) => {
     project: project._id, owner: req.userId, baseVersion: project.headVersion,
     source: body.mode, prompt: body.mode === "ai" ? body.prompt : body.title, rationale, ops,
     diff: { ...analysis.diff.summary, description: analysis.description },
-    impact: { direct: analysis.impact.direct.length, transitive: analysis.impact.transitive.length, potential: analysis.impact.potential.length, risk: analysis.risk },
+    impact: { direct: analysis.impact.direct.length, transitive: analysis.impact.transitive.length, potential: analysis.impact.potential.length, breaking: analysis.breaking.filter(b => b.level === "breaking").length, risk: analysis.risk },
     compilerBefore: analysis.compiler.before, compilerAfter: analysis.compiler.after
   });
   logActivity(req.userId, "change.proposed", `Proposed change: ${analysis.description}`, { project, meta: { changeId: String(change._id) } });
@@ -335,7 +352,7 @@ router.post("/:id/changes", async (req, res, next) => {
 });
 
 function analysisView(a) {
-  return { proposed: a.proposed, diff: a.diff, description: a.description, changed: a.changed, impact: a.impact, compiler: { before: a.compiler.before, after: a.compiler.after, introduced: a.compiler.introduced, resolved: a.compiler.resolved }, risk: a.risk };
+  return { proposed: a.proposed, diff: a.diff, description: a.description, changed: a.changed, impact: a.impact, breaking: a.breaking, fields: a.fields, affected: a.affected, compiler: { before: a.compiler.before, after: a.compiler.after, introduced: a.compiler.introduced, resolved: a.compiler.resolved }, risk: a.risk };
 }
 
 router.get("/:id/changes", async (req, res) => {
@@ -355,14 +372,16 @@ router.get("/:id/changes/:cid", async (req, res) => {
   res.json({ change: changeView(change), analysis });
 });
 
-router.post("/:id/changes/:cid/accept", async (req, res) => {
+router.post("/:id/changes/:cid/accept", idempotent, async (req, res) => {
   const project = await ownedProject(req);
   assertObjectId(req.params.cid, "change ID");
   const change = await ChangeRequest.findOne({ _id: req.params.cid, project: project._id });
   if (!change) throw notFound("Change request not found.");
   if (change.status !== "proposed") throw new HttpError(409, `This change was already ${change.status}.`);
   if (change.baseVersion !== project.headVersion) {
-    change.status = "stale"; change.decidedAt = new Date(); await change.save();
+    // Only if it is still open: a request that just accepted this same change must keep its result.
+    const closed = await ChangeRequest.findOneAndUpdate({ _id: change._id, status: "proposed", resultVersion: null }, { status: "stale", decidedAt: new Date() });
+    if (!closed) throw new HttpError(409, "This change was already accepted.");
     throw new HttpError(409, `The blueprint moved to v${project.headVersion} after this change was proposed against v${change.baseVersion}. Propose it again.`, { code: ["stale"] });
   }
   const base = await Revision.findOne({ project: project._id, version: change.baseVersion }).lean();
@@ -371,12 +390,12 @@ router.post("/:id/changes/:cid/accept", async (req, res) => {
   const { revision } = await createRevision(project._id, req.userId, {
     blueprint: next, source: change.source === "repair" ? "repair" : "change",
     summary: (change.prompt || change.diff?.description || "Applied change").slice(0, 600),
-    expectedHeadVersion: change.baseVersion, changeRequest: change._id, preserveName: true
+    expectedHeadVersion: change.baseVersion, changeRequest: change._id
   });
-  change.status = "accepted"; change.resultVersion = revision.version; change.decidedAt = new Date();
-  await change.save();
+  // createRevision marked the change as accepted together with the version it became.
+  const accepted = await ChangeRequest.findById(change._id).lean();
   logActivity(req.userId, change.source === "repair" ? "repair.applied" : "change.accepted", `Accepted change as v${revision.version}: ${change.diff?.description || ""}`.slice(0, 400), { project });
-  res.json({ change: changeView(change), revision: revisionView(revision.toObject(), true) });
+  res.json({ change: changeView(accepted), revision: revisionView(revision.toObject(), true) });
 });
 
 router.post("/:id/changes/:cid/reject", async (req, res) => {
@@ -384,7 +403,7 @@ router.post("/:id/changes/:cid/reject", async (req, res) => {
   assertObjectId(req.params.cid, "change ID");
   const change = await ChangeRequest.findOneAndUpdate(
     { _id: req.params.cid, project: project._id, status: "proposed" },
-    { status: "rejected", decidedAt: new Date() }, { new: true }
+    { status: "rejected", decidedAt: new Date() }, { returnDocument: "after" }
   );
   if (!change) throw new HttpError(409, "Only proposed changes can be rejected.");
   logActivity(req.userId, "change.rejected", `Rejected change: ${change.diff?.description || ""}`, { project });
