@@ -521,10 +521,10 @@ export function Breadcrumbs({ items }) {
 }
 
 // ── Meters ──────────────────────────────────────────────────────────────────
-export function Meter({ value, tone }) {
+export function Meter({ value, tone, label }) {
   const color = tone ? `var(--${tone})` : undefined;
   return (
-    <div className="meter" role="meter" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className="meter" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <span style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: color }} />
     </div>
   );

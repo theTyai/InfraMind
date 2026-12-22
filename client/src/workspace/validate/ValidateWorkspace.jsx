@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Play, XCircle, AlertTriangle, Info, CheckCircle2, CircleDashed, Wrench, Check, X } from "lucide-react";
-import { analyzeImpact } from "@inframind/engine";
+import { analyzeImpact, standings } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { CompilerBadge } from "../../components/common";
-import { Button, CodeBlock, Dialog, EmptyState, HealthRing, Tabs } from "../../components/ui";
+import { Button, CodeBlock, Dialog, EmptyState, HealthRing, Meter, Tabs } from "../../components/ui";
 import { Projects } from "../../lib/api";
 import { useToast } from "../../context/AppContext";
 import { cx, plainMessage, plural } from "../../lib/format";
@@ -69,6 +69,7 @@ export default function ValidateWorkspace() {
     .filter(f => !suite || f.suite === suite)
     .sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   const rules = report.rules.filter(r => !suite || r.suite === suite);
+  const counts = useMemo(() => standings(w.blueprint, report), [w.blueprint, report]);
   const verdict = errors
     ? `${plural(errors, "problem")} to fix before you build`
     : warnings
@@ -83,6 +84,17 @@ export default function ValidateWorkspace() {
           <h2>{verdict}</h2>
           <p className="muted">
             {passed} of {evaluated} checks pass{passed < evaluated && !errors && !warnings ? ", and the rest are only suggestions" : ""}. They follow fixed rules, so the same blueprint always gets the same result.
+          </p>
+          <p className="standings">
+            <span>
+              <CheckCircle2 className="sev-ok" aria-hidden /> {plural(counts.checked, "item")} checked
+            </span>
+            <span>
+              <AlertTriangle className="sev-warning" aria-hidden /> {counts.review} to review
+            </span>
+            <span>
+              <Info className="sev-info" aria-hidden /> {counts.advice} advice only, which no rule can check
+            </span>
           </p>
         </div>
         <Button icon={<Play />} loading={running} onClick={run}>
@@ -115,7 +127,8 @@ export default function ValidateWorkspace() {
             onChange={setTab}
             tabs={[
               { id: "findings", label: "Found", count: findings.length },
-              { id: "rules", label: "Every check", count: rules.length }
+              { id: "rules", label: "Every check", count: rules.length },
+              { id: "coverage", label: "Coverage" }
             ]}
           />
           {tab === "findings" &&
@@ -148,6 +161,7 @@ export default function ValidateWorkspace() {
                 })}
               </ul>
             ))}
+          {tab === "coverage" && <Coverage coverage={report.coverage} />}
           {tab === "rules" && (
             <ul className="rule-list">
               {rules.map(r => {
@@ -168,6 +182,29 @@ export default function ValidateWorkspace() {
         </div>
       </div>
       {repair && <RepairDialog finding={repair} onClose={() => setRepair(null)} />}
+    </div>
+  );
+}
+
+/** How much of the blueprint has a link, a contract or a test behind it. */
+function Coverage({ coverage }) {
+  return (
+    <div className="coverage">
+      <p>
+        <strong>{coverage.percent}%</strong> of the blueprint is backed by a link, a contract or a test. The checks can say more about
+        those parts than about the rest.
+      </p>
+      <ul>
+        {coverage.areas.map(a => (
+          <li key={a.id}>
+            <span>{a.label}</span>
+            <Meter label={a.label} value={Math.round((a.covered / a.total) * 100)} />
+            <span className="muted">
+              {a.covered} of {a.total}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

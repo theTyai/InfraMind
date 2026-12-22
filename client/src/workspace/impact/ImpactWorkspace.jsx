@@ -3,6 +3,8 @@ import { Sparkles, Check, X, Plus, Minus, PencilLine, ShieldAlert, History, Info
 import { analyzeImpact, blastRadius, artifactName } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref, ITEM_LABEL } from "../Ref";
+import { ImpactMap, Consequences } from "./ImpactMap";
+import { FieldChange } from "./FieldChange";
 import { Sheet, SystemDrawing } from "../../components/Sheet";
 import { Badge, Button, Segmented, Textarea, SearchInput, ConfirmDialog } from "../../components/ui";
 import { CompilerBadge } from "../../components/common";
@@ -209,6 +211,8 @@ export default function ImpactWorkspace() {
   const shownChanges = allChanges ? changes : changes.slice(0, 6);
   const reach = analysis?.impact || radius;
   const reachCount = reach ? reach.direct.length + reach.transitive.length : 0;
+  const breaks = analysis ? analysis.breaking.filter(b => b.level === "breaking").length : 0;
+  const pickedOne = picked.size === 1 ? w.graph.index.get([...picked][0]) : null;
   const pickedNames = [...picked].map(id => w.graph.index.get(id)?.name).filter(Boolean);
 
   return (
@@ -304,6 +308,9 @@ export default function ImpactWorkspace() {
                 Clear
               </Button>
             </div>
+            {pickedOne?.collection === "collections" && (
+              <FieldChange key={pickedOne.artifact.id} collection={pickedOne.artifact} onPreview={previewLocal} />
+            )}
           </>
         )}
         {mode === "patch" && (
@@ -408,6 +415,8 @@ export default function ImpactWorkspace() {
           <SystemDrawing bp={w.blueprint} marked={drawing.marked} affected={drawing.affected} onPick={togglePick} />
         </Sheet>
 
+        {analysis && <Consequences analysis={analysis} />}
+        {analysis && <ImpactMap analysis={analysis} />}
         {analysis && (
           <div className="stack">
             <h3>What changes</h3>
@@ -443,10 +452,15 @@ export default function ImpactWorkspace() {
         title={`Save as version ${w.headVersion + 1}?`}
         body={
           <>
-            Version {w.headVersion} stays in your history, so you can always go back.
+            {breaks > 0 && (
+              <p className="confirm-breaks">
+                <strong>{breaks === 1 ? "1 thing breaks" : `${breaks} things break`}</strong> for people or records that already rely on it.
+              </p>
+            )}
+            <p>Version {w.headVersion} stays in your history, so you can always go back.</p>
           </>
         }
-        confirmLabel="Save change"
+        confirmLabel={breaks ? "Save anyway" : "Save change"}
       />
       <ConfirmDialog
         open={confirm === "reject"}

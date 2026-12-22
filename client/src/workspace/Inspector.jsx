@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { X, AlertTriangle, XCircle, Info, KeyRound, Link2, Lock, Repeat, Gauge, GitCompare } from "lucide-react";
-import { neighbourhood } from "@inframind/engine";
+import { itemStanding, neighbourhood } from "@inframind/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { Ref, ITEM_LABEL } from "./Ref";
 import { KindIcon, KIND_LABEL } from "../components/common";
@@ -16,6 +16,7 @@ export function Inspector() {
   const nb = useMemo(() => (selection && node ? neighbourhood(graph, selection) : null), [graph, selection, node]);
   const findings = useMemo(() => report.findings.filter(f => f.artifactId === selection), [report, selection]);
   if (!node || !nb) return null;
+  const standing = itemStanding(report, selection, node.collection);
   const a = node.artifact;
   const uses = [...new Set(nb.outgoing.map(x => x.id))],
     usedBy = [...new Set(nb.incoming.map(x => x.id))];
@@ -36,6 +37,7 @@ export function Inspector() {
         </IconButton>
       </div>
       <div className="inspector-body">
+        <p className={`standing ${standing}`}>{STANDING[standing]}</p>
         {findings.map(f => (
           <button key={f.id} className={`insp-finding sev-${f.severity}`} onClick={() => go("validate")}>
             {f.severity === "error" ? <XCircle /> : f.severity === "warning" ? <AlertTriangle /> : <Info />}
@@ -91,6 +93,12 @@ export function Inspector() {
     </div>
   );
 }
+
+const STANDING = {
+  checked: "Checked. The rules found no problem here.",
+  review: "Needs a look. The rules found something here.",
+  advice: "Advice. No rule can check this, so judge it yourself."
+};
 
 function Section({ title, children }) {
   return (

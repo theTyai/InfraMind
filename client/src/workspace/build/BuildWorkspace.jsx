@@ -20,7 +20,8 @@ import {
   toMermaidState,
   toWorkflowDefinitions,
   toScaffold,
-  diffBlueprints
+  diffBlueprints,
+  redactSecrets
 } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { ITEM_LABEL } from "../Ref";
@@ -43,7 +44,8 @@ export function buildFiles(bp) {
     ...bp.collections.map(c => ({ path: `schemas/${c.name}.js`, content: toMongooseModel(c, bp) })),
     ...toScaffold(bp).map(f => ({ path: `scaffold/${f.path}`, content: f.content }))
   ];
-  return files;
+  // Files get shared, so a password or key pasted into a description must not travel with them.
+  return files.map(f => ({ ...f, content: redactSecrets(f.content) }));
 }
 
 function toTree(files) {

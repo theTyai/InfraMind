@@ -400,3 +400,49 @@ button.diff-entry-head:disabled { cursor: default; color: inherit; }
   .ws-bar-actions .btn { font-size: 0; gap: 0; }
   .ws-name { max-width: 44vw; }
 }
+
+/* what a change does */
+.consequences { border-left: 6px solid var(--error); background: var(--error-soft); padding: 14px 18px; }
+.consequences.careful { border-color: var(--warning); background: var(--warning-soft); }
+.consequences h3 .muted { font-weight: 400; }
+.consequences p { margin-top: 2px; }
+.consequences ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.consequence { border: 0; background: none; padding: 2px 0; text-align: left; overflow-wrap: anywhere; }
+.consequence:hover { text-decoration: underline; text-underline-offset: 3px; }
+.no-break { color: var(--success); font-weight: 600; }
+.confirm-breaks { margin-bottom: 8px; }
+.confirm-breaks strong { color: var(--error); }
+.field-list { list-style: none; margin: 0; padding: 0; }
+.field-list li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+.field-list code { overflow-wrap: anywhere; }
+.field-change { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
+.impact-map { overflow-x: auto; background: var(--sheet); padding: 14px 18px 10px; border-radius: var(--r-md); }
+.impact-map svg { display: block; width: 100%; height: auto; }
+.impact-map path { fill: none; stroke: var(--redline); stroke-width: 1.8; stroke-dasharray: 1; animation: map-line 420ms calc(var(--col) * 220ms + 120ms) var(--ease) backwards; }
+.map-label { fill: var(--sheet-text); font-size: 14px; font-weight: 650; }
+.map-more { fill: var(--sheet-text-2); font-size: 13px; }
+.map-node { animation: map-node 260ms calc(var(--col) * 220ms) var(--ease) backwards; }
+.map-node[role="button"] { cursor: pointer; }
+.map-node rect { fill: var(--sheet-part); stroke: var(--sheet-line); stroke-width: 1.4; }
+.map-node text { fill: var(--sheet-text); font-size: 12.5px; }
+.map-node.broken rect { stroke: var(--redline); stroke-width: 3; }
+.map-node.changed rect { fill: var(--pencil); stroke: var(--pencil); }
+.map-node.changed text { fill: var(--pencil-ink); font-weight: 600; }
+.map-node:focus-visible { outline: none; }
+.map-node:focus-visible rect, .map-node[role="button"]:hover rect { stroke: #fff; stroke-width: 3; }
+@keyframes map-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes map-node { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .impact-map path, .map-node { animation: none; } }
+
+/* coverage and standing */
+.standings { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.standings span { display: inline-flex; align-items: center; gap: 7px; }
+.standings svg { width: 16px; height: 16px; flex: none; }
+.coverage { padding: 18px 4px; }
+.coverage p { max-width: 62ch; }
+.coverage ul { list-style: none; margin: 18px 0 0; padding: 0; }
+.coverage li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 220px) 74px; gap: 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border-subtle); }
+.coverage li .muted { text-align: right; font-variant-numeric: tabular-nums; }
+.standing { padding: 8px 12px; margin-bottom: 12px; border-left: 4px solid var(--success); background: var(--success-soft); }
+.standing.review { border-color: var(--warning); background: var(--warning-soft); }
+.standing.advice { border-color: var(--info); background: var(--info-soft); }
