@@ -3,9 +3,11 @@
  * OpenRouter server that answers each pipeline stage from the CommerceFlow demo.
  */
 import http from "node:http";
+import assert from "node:assert/strict";
+import request from "supertest";
 import { getDemo } from "@inframind/engine/demos";
 
-export const fakeAi = { mode: "ok", calls: [] };
+export const fakeAi = { mode: "ok", calls: [], prompts: [], models: [], failures: 0, headers: {}, delayMs: 0 };
 
 function stageAnswer(prompt) {
   const bp = getDemo("commerceflow").blueprint;
@@ -46,13 +48,29 @@ function stageAnswer(prompt) {
 
 export function startFakeOpenRouter() {
   const server = http.createServer((req, res) => {
+    if (req.url.endsWith("/models")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ data: [{ id: "test/small", name: "Small", pricing: { prompt: "0.000001", completion: "0.000002" } }, { id: "test/large", name: "Large", pricing: { prompt: "0.00001", completion: "0.00002" } }] }));
+    }
     let raw = "";
     req.on("data", c => (raw += c));
-    req.on("end", () => {
+    req.on("end", async () => {
       const body = JSON.parse(raw || "{}");
       const prompt = body.messages?.at(-1)?.content || "";
       const first = body.messages?.[1]?.content || "";
       fakeAi.calls.push(first.slice(0, 60));
+      fakeAi.prompts.push(first);
+      fakeAi.models.push(body.model);
+      if (fakeAi.delayMs) await new Promise(r => setTimeout(r, fakeAi.delayMs));
+      if (fakeAi.failures > 0) {
+        fakeAi.failures -= 1;
+        res.writeHead(429, { "content-type": "application/json", ...fakeAi.headers });
+        return res.end(JSON.stringify({ error: { message: "Too many requests" } }));
+      }
+      if (fakeAi.mode === "wrong-shape") {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ choices: [{ message: { content: '{"requirements":"none"}' } }], usage: { prompt_tokens: 5, completion_tokens: 5, cost: 0.001 } }));
+      }
       if (fakeAi.mode === "fail" && first.includes("Design the REST API")) {
         res.writeHead(500, { "content-type": "application/json" });
         return res.end(JSON.stringify({ error: { message: "Upstream model overloaded" } }));
@@ -62,7 +80,7 @@ export function startFakeOpenRouter() {
         return res.end(JSON.stringify({ choices: [{ message: { content: "Sure! Here is your design: {not json" } }], usage: { prompt_tokens: 5, completion_tokens: 5 } }));
       }
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(stageAnswer(first)) }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 200 } }));
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(stageAnswer(first)) }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 200, cost: 0.001 } }));
     });
   });
   return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(server)));
@@ -74,6 +92,10 @@ export async function setup() {
   process.env.MONGODB_URI = process.env.MONGODB_TEST_URI || "mongodb://127.0.0.1:27017/inframind_test";
   process.env.JWT_SECRET = "test-secret-test-secret-test-secret-1234";
   process.env.OPENROUTER_API_KEY = "test-key";
+  process.env.OPENROUTER_MODEL = "test/small";
+  process.env.OPENROUTER_MODELS = "test/large";
+  process.env.OPENROUTER_RETRY_BASE_MS = "2";
+  process.env.REFRESH_REUSE_GRACE_SEC = "0";
   process.env.OPENROUTER_BASE_URL = `http://127.0.0.1:${ai.address().port}`;
   const { connectDB } = await import("../src/db.js");
   const mongoose = (await import("mongoose")).default;
@@ -93,3 +115,24 @@ export function parseSse(text) {
     return event ? { event, data: data ? JSON.parse(data) : null } : null;
   }).filter(Boolean);
 }
+
+export async function signUp(app, email = `u${Math.random().toString(36).slice(2)}@example.com`) {
+  const agent = request.agent(app);
+  const r = await agent.post("/api/auth/signup").send({ email, password: "correct-horse-1", displayName: "Test" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return { agent, email, user: r.body.user };
+}
+
+export async function until(check, what = "condition") {
+  for (let i = 0; i < 200; i++) {
+    const value = await check();
+    if (value) return value;
+    await new Promise(res => setTimeout(res, 25));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+export const waitForRun = (agent, pid, runId) => until(async () => {
+  const { body } = await agent.get(`/api/projects/${pid}/generations/${runId}`);
+  return ["succeeded", "failed", "cancelled"].includes(body.run.status) && body.run;
+}, "the run to finish");

@@ -1,27 +1,13 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
-import { setup, fakeAi, parseSse } from "./helpers.js";
+import { setup, fakeAi, parseSse, signUp, waitForRun } from "./helpers.js";
 
 let app, ai, mongoose;
 before(async () => ({ app, ai, mongoose } = await setup()));
 after(async () => { await mongoose.disconnect(); ai.close(); });
 
-const signup = async (email = `u${Math.random().toString(36).slice(2)}@example.com`) => {
-  const agent = request.agent(app);
-  const r = await agent.post("/api/auth/signup").send({ email, password: "correct-horse-1", displayName: "Test" });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  return { agent, email, user: r.body.user };
-};
-
-const waitForRun = async (agent, pid, runId) => {
-  for (let i = 0; i < 100; i++) {
-    const r = await agent.get(`/api/projects/${pid}/generations/${runId}`);
-    if (["succeeded", "failed", "cancelled"].includes(r.body.run.status)) return r.body.run;
-    await new Promise(res => setTimeout(res, 50));
-  }
-  throw new Error("run did not finish");
-};
+const signup = (email) => signUp(app, email);
 
 describe("auth", () => {
   test("signup sets HttpOnly cookies; me works; signin/out", async () => {
@@ -187,7 +173,7 @@ describe("generation pipeline", () => {
     assert.equal(full.body.revision, null);
   });
 
-  test("invalid JSON from the model is retried once with feedback", async () => {
+  test("invalid JSON from the model is corrected with feedback", async () => {
     fakeAi.mode = "garbage-once";
     const { agent } = await signup();
     const p = await agent.post("/api/projects").send({ name: "Retry", specification: { description: "A booking app for climbing gyms with memberships and day passes." } });
