@@ -1,25 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Braces, Check, CircleAlert, Database, ListChecks, Network, Play, RotateCcw, Tag, Users, Workflow, X } from "lucide-react";
+import { ArrowLeft, Braces, CircleAlert, Database, ListChecks, Network, Play, RotateCcw, Tag, Users, Workflow } from "lucide-react";
 import { Projects, runEventsUrl, ApiError } from "../lib/api";
 import { Button } from "../components/ui";
 import { Logo } from "../components/common";
-import { SystemDrawing } from "../components/Sheet";
+import { SystemDrawing } from "../components/Bench";
+import { StageRack, STAGE_WORDS } from "../components/StageRack";
 import { PartPicture } from "../components/flow/PartArt";
 import { useToast } from "../context/AppContext";
 import { cx, money, plural } from "../lib/format";
 
-/** The pipeline's stages in everyday words: a short name, and what is going on while it runs. */
-const STAGE_WORDS = {
-  requirements: ["Read your idea", "Reading your idea and listing what it needs"],
-  domains: ["Find the topics", "Sorting the needs into topics"],
-  components: ["Choose the parts", "Choosing the parts and connecting them"],
-  database: ["Shape the data", "Deciding what gets stored"],
-  api: ["Write the API", "Writing the requests each part answers"],
-  architecture: ["Map the flows", "Working out each flow, step by step"],
-  validation: ["Check it all", "Checking that everything fits together"],
-  compile: ["Save it", "Saving the first version"]
-};
 const TALLY = [
   ["requirements", "Requirements", ListChecks],
   ["actors", "People", Users],
@@ -202,7 +192,7 @@ export default function Generation() {
           : "Getting started…";
 
   return (
-    <div className="making">
+    <div className={cx("making", status)} data-theme="dark">
       <header className="making-top">
         <Logo to="/app" compact />
         <Link to="/app/projects" className="making-back">
@@ -214,25 +204,25 @@ export default function Generation() {
 
       <div className="making-head">
         <div>
-          <h1>{headline}</h1>
+          <h1 className="display">{headline}</h1>
           <p key={now} className="journey-text" role="status">
             {now}
           </p>
         </div>
         {status === "succeeded" && (
-          <Link to={`/app/p/${projectId}`} className="btn btn-lg btn-pencil">
+          <Link to={`/app/p/${projectId}`} className="btn btn-lg btn-primary">
             Open {name}
           </Link>
         )}
         {stopped && (
           <div className="making-again">
             {run.resumable && (
-              <Button className="btn-pencil" size="lg" icon={<Play />} onClick={resume} loading={retrying === "resume"} disabled={!!retrying}>
+              <Button variant="primary" size="lg" icon={<Play />} onClick={resume} loading={retrying === "resume"} disabled={!!retrying}>
                 Continue
               </Button>
             )}
             <Button
-              className={run.resumable ? "btn-on-sheet" : "btn-pencil"}
+              variant={run.resumable ? "default" : "primary"}
               size="lg"
               icon={<RotateCcw />}
               onClick={retry}
@@ -246,9 +236,7 @@ export default function Generation() {
         {run && !stopped && status !== "succeeded" && (
           <div className="making-wait">
             <span className="making-clock">{seconds} s</span>
-            <button className="btn btn-on-sheet" onClick={() => Projects.cancelRun(projectId, runId).catch(() => {})}>
-              Stop
-            </button>
+            <Button onClick={() => Projects.cancelRun(projectId, runId).catch(() => {})}>Stop</Button>
           </div>
         )}
       </div>
@@ -267,8 +255,10 @@ export default function Generation() {
         </div>
       )}
 
+      <StageRack stages={run?.stages || Object.keys(STAGE_WORDS).map(id => ({ id, status: "pending" }))} />
+
       <div className="making-body">
-        <div className="making-board">
+        <div className="making-board bench-surface">
           {found?.components?.length ? (
             <Drawn name={name} found={found} moving={!stopped} />
           ) : (
@@ -285,32 +275,20 @@ export default function Generation() {
         </aside>
       </div>
 
-      <ol className="making-stages" aria-label="Stages">
-        {(run?.stages || Object.keys(STAGE_WORDS).map(id => ({ id, status: "pending" }))).map(s => (
-          <li key={s.id} className={s.status} aria-current={s.status === "active" ? "step" : undefined}>
-            <span className="making-mark" aria-hidden>
-              {s.status === "completed" && <Check />}
-              {s.status === "failed" && <X />}
-            </span>
-            {STAGE_WORDS[s.id]?.[0] || s.label}
-          </li>
-        ))}
-      </ol>
       {run && <Log run={run} />}
     </div>
   );
 }
 
-/** Before there are parts: the person's own words being read, and the needs found in them. */
+/** Before there are parts: the person's own words, and the needs found in them. */
 function Reading({ text, found, busy }) {
   const notes = found?.requirements || [];
-  const kinds = ["frontend", "gateway", "backend", "database"];
   return (
     <div className="reading">
       {text && (
-        <div className={cx("reading-page", busy && "busy")}>
+        <blockquote className={cx("reading-page", busy && !notes.length && "busy")}>
           <p>{text}</p>
-        </div>
+        </blockquote>
       )}
       {notes.length > 0 ? (
         <ul className="reading-notes" aria-label="Requirements">
@@ -322,9 +300,9 @@ function Reading({ text, found, busy }) {
         </ul>
       ) : (
         <div className="reading-parts" aria-hidden>
-          {kinds.map((k, i) => (
-            <span key={k} style={{ "--i": i }}>
-              <PartPicture kind={k} size={116} />
+          {["frontend", "gateway", "backend", "database"].map(k => (
+            <span key={k}>
+              <PartPicture kind={k} size={150} />
             </span>
           ))}
         </div>
@@ -346,8 +324,8 @@ function Found({ label, icon, items }) {
       {icon}
       <div>
         <strong>{label}</strong>
-        <span className="truncate" title={names.join(", ")}>
-          {names.length ? names.slice(0, 4).join(", ") : "Not yet"}
+        <span className="found-names" title={names.join(", ")}>
+          {names.length ? names.slice(0, 6).join(", ") : "Not yet"}
         </span>
       </div>
       <b key={names.length}>{names.length || ""}</b>
