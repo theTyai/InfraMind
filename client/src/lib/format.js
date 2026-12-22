@@ -59,3 +59,9 @@ export const money = usd => (usd <= 0 ? "free" : usd < 0.01 ? "under $0.01" : `$
 
 /** Checker messages quote an item's name after its ID. People only need the name. */
 export const plainMessage = message => message.replace(/\b[A-Z]{2,4}-[\w-]+ (?=")/g, "");
+
+/** Where the needle of a health dial points. One problem counts for more than any amount of advice. */
+export function healthReading({ errors, passed, evaluated }) {
+  if (errors) return Math.max(6, 62 - errors * 14);
+  return Math.round((passed / Math.max(1, evaluated)) * 100);
+}
