@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Workflow as WorkflowIcon, RotateCcw, Play, CheckCircle2, XCircle, AlertTriangle, Undo2 } from "lucide-react";
 import { availableEvents, runScenario, analyzeWorkflow, transitionKey, toMermaidState } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
-import { Ref } from "../Ref";
-import { Button, CodeBlock, EmptyState } from "../../components/ui";
+import { Button, CodeBlock, EmptyState, IconButton } from "../../components/ui";
 import { FlowChart, humanise } from "../../components/flow/FlowChart";
 import { RequestJourney } from "../../components/flow/RequestJourney";
 import { mainRun, useFlowRun } from "../../components/flow/useFlowRun";
@@ -18,31 +17,26 @@ export default function WorkflowSimulator() {
   }, [selected]);
   const wf = bp.workflows.find(w => w.id === wfId) || bp.workflows[0];
   if (!wf) return <EmptyState icon={<WorkflowIcon />} title="No flows yet" body="This blueprint does not describe any step-by-step process." />;
+  const choose = id => {
+    setWfId(id);
+    select(id, { focus: false, quiet: true });
+  };
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <div className="ws-subnav">
-        <div className="row">
-          <select
-            className="select"
-            style={{ width: "auto" }}
-            value={wf.id}
-            onChange={e => {
-              setWfId(e.target.value);
-              select(e.target.value, { focus: false, quiet: true });
-            }}
-            aria-label="Workflow"
-          >
+    <div className="flows-page">
+      <header className="flows-head">
+        {bp.workflows.length > 1 ? (
+          <select className="select title-select" value={wf.id} onChange={e => choose(e.target.value)} aria-label="Workflow">
             {bp.workflows.map(w => (
               <option key={w.id} value={w.id}>
                 {w.name}
               </option>
             ))}
           </select>
-          <span className="muted hide-sm">
-            {wf.states.length} steps, {wf.transitions.length} ways to move between them
-          </span>
-        </div>
-      </div>
+        ) : (
+          <h2>{wf.name}</h2>
+        )}
+        <p>{wf.description}</p>
+      </header>
       <Simulator key={wf.id} wf={wf} />
     </div>
   );
@@ -60,15 +54,44 @@ function Simulator({ wf }) {
   const events = availableEvents(wf, sim.current);
   const nameOf = id => wf.states.find(s => s.id === id)?.name || id;
   const runAll = () => setResults(wf.scenarios.map(s => runScenario(wf, s)));
+  const now = wf.states.find(s => s.id === sim.current);
+  const ended = events.length === 0;
+  const runs = wf.scenarios.length ? wf.scenarios : best ? [best] : [];
 
   // The request behind the move being made, or behind the last one.
   const latest = move ? wf.transitions[move.index] : lastStep;
   const behind = latest?.endpoint ? bp.endpoints.find(e => e.id === latest.endpoint) : null;
 
   return (
-    <div className="sim-layout">
-      <div className="sim-main">
-        <div className="sheet-surface flow-area">
+    <>
+      <section className="runs" aria-label="Runs to watch">
+        {runs.map((s, i) => {
+          const r = results?.[i];
+          return (
+            <button key={s.name} className="run" aria-pressed={run.script?.name === s.name} onClick={() => run.play(s)} title={s.events.map(humanise).join(", ")}>
+              {r ? r.passed ? <CheckCircle2 className="sev-ok" aria-label="Passed" /> : <XCircle className="sev-error" aria-label="Failed" /> : <Play aria-hidden />}
+              <span>
+                <strong>{s.name}</strong>
+                {r && !r.passed ? (
+                  <span className="sev-error">
+                    Ended at {nameOf(r.finalState)}. {r.rejected[0]?.note}
+                  </span>
+                ) : (
+                  <span>{s.expect ? `Should end at ${nameOf(s.expect)}` : `${s.events.length} steps`}</span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {wf.scenarios.length > 1 && (
+          <Button variant="ghost" onClick={runAll}>
+            Test them all
+          </Button>
+        )}
+      </section>
+
+      <section className="flow-stage">
+        <div className="flow-area bench-surface">
           <FlowChart
             wf={wf}
             current={sim.current}
@@ -80,197 +103,99 @@ function Simulator({ wf }) {
             unreachable={analysis.unreachable}
           />
         </div>
-        <div className="sheet-surface legend">
-          <span>
-            <i className="key-now" />
-            You are here
-          </span>
-          <span>
-            <i className="key-done" />
-            Finished
-          </span>
-          <span>
-            <i className="key-failed" />
-            Went wrong
-          </span>
-          <span>Click a bright label to take that step.</span>
-        </div>
-        {latest?.event && (
-          <section className="behind">
-            <h3>Behind “{humanise(latest.event)}”</h3>
-            <p className="muted">
-              {latest.action && `${latest.action}. `}
-              {behind ? "This is the request that makes it happen:" : "No API request is linked to this step."}
+        <div className={cx("dock", now?.failure ? "failed" : now?.terminal && "finished")} data-theme="dark">
+          <div className="dock-now">
+            <h2 key={sim.current} aria-live="polite">
+              {nameOf(sim.current)}
+            </h2>
+            <p>
+              {lastStep?.rejected
+                ? lastStep.note
+                : move
+                  ? `${humanise(wf.transitions[move.index].event)}…`
+                  : !ended
+                    ? "Choose what happens next, here or on the chart."
+                    : sim.status === "running"
+                      ? "Nothing leads on from here, so this flow is stuck."
+                      : now?.failure
+                        ? "The flow ends here, and it went wrong."
+                        : "The flow is finished."}
             </p>
-            {behind && <RequestJourney key={`${behind.id}-${run.script ? "script" : "hand"}`} bp={bp} ep={behind} onPick={id => select(id, { focus: false })} />}
-          </section>
-        )}
-      </div>
-      <aside className="sim-side">
-        <div className="sim-now">
-          <span className="muted">Now at</span>
-          <h2 key={sim.current} className="pop">{nameOf(sim.current)}</h2>
-          <div className="row wrap">
+          </div>
+          <div className="dock-next">
+            {events.map((t, i) => (
+              <button key={`${transitionKey(t)}-${i}`} className="btn" onClick={() => run.choose(t)} disabled={Boolean(move)} title={t.guard ? `Only if ${t.guard}` : undefined}>
+                {humanise(t.event)}
+                {events.some((o, n) => n !== i && o.event === t.event) && <span className="muted">to {nameOf(t.to)}</span>}
+              </button>
+            ))}
+          </div>
+          <ol className="dock-track" aria-label="So far">
+            {sim.history.map(h => {
+              const s = wf.states.find(x => x.id === h.state);
+              return (
+                <li key={h.step} className={cx(h.rejected ? "bad" : s?.failure ? "bad" : s?.terminal && "ok")} title={h.event ? humanise(h.event) : undefined}>
+                  <i aria-hidden />
+                  {nameOf(h.state)}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="dock-tools">
             {best && (
-              <Button size="sm" variant="primary" icon={<Play />} onClick={() => run.play(best)} disabled={run.playing}>
+              <Button variant="primary" icon={<Play />} onClick={() => run.play(run.script || best)} disabled={run.playing}>
                 {run.playing ? "Playing" : "Watch it run"}
               </Button>
             )}
-            <Button size="sm" icon={<Undo2 />} onClick={run.undo} disabled={!run.canUndo}>
-              Step back
-            </Button>
-            <Button size="sm" icon={<RotateCcw />} onClick={run.reset} disabled={!run.canUndo && !move}>
-              Start over
-            </Button>
-          </div>
-          {lastStep?.rejected && (
-            <div className="alert alert-warning">
-              <AlertTriangle />
-              {lastStep.note}
-            </div>
-          )}
-        </div>
-
-        <div className="stack" style={{ gap: 8 }}>
-          <h3>What happens next?</h3>
-          {events.length === 0 && (
-            <p className="muted">
-              {sim.status === "running" ? "Nothing leads on from here, so this flow is stuck." : "This is the end of the flow."}
-            </p>
-          )}
-          {events.map((t, i) => {
-            return (
-              <div key={`${transitionKey(t)}-${i}`} className="event">
-                <button className="event-btn" onClick={() => run.choose(t)} disabled={Boolean(move)}>
-                  <strong>{humanise(t.event)}</strong>
-                  <span className="muted">
-                    Moves to {nameOf(t.to)}
-                    {t.guard && `, if ${t.guard}`}
-                  </span>
-                </button>
-                {t.endpoint && <Ref id={t.endpoint} navigate />}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="stack" style={{ gap: 8 }}>
-          <h3>So far</h3>
-          <div className="timeline">
-            {sim.history.map(h => (
-              <div key={h.step} className="tl-item">
-                <span className={cx("tl-dot", h.rejected ? "bad" : h.step === 0 ? "vio" : "acc")} />
-                <div>
-                  <strong>{nameOf(h.state)}</strong>
-                  {h.event && <div className="muted">{h.rejected ? h.note : humanise(h.event)}</div>}
-                </div>
-              </div>
-            ))}
+            <IconButton label="Step back" onClick={run.undo} disabled={!run.canUndo}>
+              <Undo2 />
+            </IconButton>
+            <IconButton label="Start over" onClick={run.reset} disabled={!run.canUndo && !move}>
+              <RotateCcw />
+            </IconButton>
           </div>
         </div>
+      </section>
 
-        <div className="stack" style={{ gap: 8 }}>
-          <div className="row-between">
-            <h3>Test runs</h3>
-            {wf.scenarios.length > 0 && (
-              <Button size="sm" icon={<Play />} onClick={runAll}>
-                Run all
-              </Button>
-            )}
-          </div>
-          {wf.scenarios.length === 0 && (
-            <p className="faint" style={{ fontSize: 12 }}>
-              No test runs are written for this flow.
-            </p>
-          )}
-          {wf.scenarios.map((s, i) => {
-            const r = results?.[i];
-            return (
-              <div key={s.name} className="impact-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
-                <div className="row">
-                  {r ? (
-                    r.passed ? (
-                      <CheckCircle2 width={14} color="var(--success)" />
-                    ) : (
-                      <XCircle width={14} color="var(--error)" />
-                    )
-                  ) : (
-                    <span className="status-dot" />
-                  )}
-                  <strong className="grow">{s.name}</strong>
-                  <button className="link-btn" onClick={() => run.play(s)} aria-label={`Watch ${s.name}`}>
-                    Watch
-                  </button>
-                </div>
-                <div className="muted">
-                  {s.events.map(humanise).join(", ")}{s.expect ? `. Should end at ${nameOf(s.expect)}.` : "."}
-                </div>
-                {r && !r.passed && (
-                  <div className="sev-error">
-                    Ended at {nameOf(r.finalState)}. {r.rejected[0]?.note}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="stack" style={{ gap: 6 }}>
-          <h3>Checks on this flow</h3>
-          <AnalysisRow
-            ok={analysis.unreachable.length === 0}
-            text={analysis.unreachable.length ? `Never reached: ${analysis.unreachable.map(nameOf).join(", ")}` : "Every step can be reached"}
-          />
-          <AnalysisRow
-            ok={analysis.deadEnds.length === 0}
-            text={analysis.deadEnds.length ? `Stuck at: ${analysis.deadEnds.map(nameOf).join(", ")}` : "It never gets stuck"}
-          />
-          <AnalysisRow
-            ok={analysis.terminalReachable}
-            text={analysis.terminalReachable ? "It can finish" : "It can never finish"}
-          />
-          <AnalysisRow
-            ok={analysis.hasFailurePath}
-            warn
-            text={analysis.hasFailurePath ? "It handles things going wrong" : "It does not say what happens when something fails"}
-          />
-          <AnalysisRow
-            ok={analysis.nondeterministic.length === 0}
-            warn
-            text={
-              analysis.nondeterministic.length
-                ? `Unclear next step at: ${analysis.nondeterministic.map(n => nameOf(n.from)).join(", ")}`
-                : "The next step is always clear"
-            }
-          />
-        </div>
-
-        <div>
+      <div className="flow-notes">
+        <section>
+          <h3>{latest?.event ? `Behind “${humanise(latest.event)}”` : "Behind each step"}</h3>
+          <p className="muted">
+            {latest?.action && `${latest.action}. `}
+            {behind ? "This request makes it happen." : latest?.event ? "No API request is linked to this step." : "Take a step to see the request that makes it happen."}
+          </p>
+          {behind && <RequestJourney key={`${behind.id}-${run.script ? "script" : "hand"}`} bp={bp} ep={behind} onPick={id => select(id, { focus: false })} />}
+        </section>
+        <section>
+          <h3>Is this flow sound?</h3>
+          <ul className="sound">
+            <Sound ok={!analysis.unreachable.length} yes="Every step can be reached" no={`Never reached: ${analysis.unreachable.map(nameOf).join(", ")}`} />
+            <Sound ok={!analysis.deadEnds.length} yes="It never gets stuck" no={`Stuck at: ${analysis.deadEnds.map(nameOf).join(", ")}`} />
+            <Sound ok={analysis.terminalReachable} yes="It can finish" no="It can never finish" />
+            <Sound ok={analysis.hasFailurePath} warn yes="It handles things going wrong" no="It does not say what happens when something fails" />
+            <Sound
+              ok={!analysis.nondeterministic.length}
+              warn
+              yes="The next step is always clear"
+              no={`Unclear next step at: ${analysis.nondeterministic.map(n => nameOf(n.from)).join(", ")}`}
+            />
+          </ul>
           <button className="link-btn" onClick={() => setShowCode(s => !s)}>
             {showCode ? "Hide" : "Show"} Mermaid state diagram
           </button>
-          {showCode && (
-            <div style={{ marginTop: 8 }}>
-              <CodeBlock title={`${wf.id}.mmd`} lang="mermaid" code={toMermaidState(wf)} maxHeight={260} />
-            </div>
-          )}
-        </div>
-      </aside>
-    </div>
+          {showCode && <CodeBlock title={`${wf.id}.mmd`} lang="mermaid" code={toMermaidState(wf)} maxHeight={260} />}
+        </section>
+      </div>
+    </>
   );
 }
 
-function AnalysisRow({ ok, text, warn }) {
+function Sound({ ok, yes, no, warn }) {
+  const Icon = ok ? CheckCircle2 : warn ? AlertTriangle : XCircle;
   return (
-    <div className="row" style={{ fontSize: 12, alignItems: "flex-start" }}>
-      {ok ? (
-        <CheckCircle2 width={14} color="var(--success)" style={{ flex: "none", marginTop: 2 }} />
-      ) : warn ? (
-        <AlertTriangle width={14} color="var(--warning)" style={{ flex: "none", marginTop: 2 }} />
-      ) : (
-        <XCircle width={14} color="var(--error)" style={{ flex: "none", marginTop: 2 }} />
-      )}
-      <span>{text}</span>
-    </div>
+    <li>
+      <Icon className={ok ? "sev-ok" : warn ? "sev-warning" : "sev-error"} aria-hidden />
+      {ok ? yes : no}
+    </li>
   );
 }

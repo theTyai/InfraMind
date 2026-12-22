@@ -3,20 +3,19 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  BackgroundVariant,
   Controls,
   Handle,
   Position,
-  BaseEdge,
   EdgeLabelRenderer,
   useReactFlow,
   useStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Activity, Maximize2, Minimize2, Image as ImageIcon, FileCode2, XCircle, AlertTriangle, Boxes, X } from "lucide-react";
+import { Activity, Boxes, Download, FileCode2, Image as ImageIcon, Maximize2, Minimize2, X } from "lucide-react";
 import { useWorkspace } from "../WorkspaceContext";
 import { KIND_LABEL } from "../../components/common";
-import { PartPicture } from "../../components/flow/PartArt";
+import { Cable } from "../../components/flow/Cable";
+import { Module } from "../../components/flow/PartArt";
 import { Packet, Traffic } from "../../components/flow/Packet";
 import { JourneyBar } from "../../components/flow/JourneyBar";
 import { requestJourney } from "../../lib/journey";
@@ -29,18 +28,14 @@ import { cx } from "../../lib/format";
 import { useToast } from "../../context/AppContext";
 
 const PartNode = memo(function PartNode({ data }) {
-  const { c, state, sev, mode } = data;
+  const { c, state, sev, mode, busy, order } = data;
   return (
-    <div className={cx("part", state)}>
+    <div className={cx("part", state, busy && "busy")} style={{ "--i": order }}>
       <Handle type="target" position={mode === "TB" ? Position.Top : Position.Left} />
-      {sev && (
-        <span className="part-flag" title={sev === "error" ? "Has a problem to fix" : "Has something to review"}>
-          {sev === "error" ? <XCircle /> : <AlertTriangle />}
-        </span>
-      )}
-      <PartPicture kind={c.kind} size={78} />
-      <div className="part-name truncate">{c.name}</div>
-      <div className="part-tech truncate">{c.technology || KIND_LABEL[c.kind]}</div>
+      <svg viewBox="0 0 168 121" width="168" height="121" aria-hidden>
+        <Module kind={c.kind} name={c.name} tech={c.technology || KIND_LABEL[c.kind]} lamp={sev} />
+      </svg>
+      {sev && <span className="sr-only">{sev === "error" ? "Has a problem to fix" : "Has something to review"}</span>}
       <Handle type="source" position={mode === "TB" ? Position.Bottom : Position.Right} />
     </div>
   );
@@ -48,25 +43,16 @@ const PartNode = memo(function PartNode({ data }) {
 const ColumnNode = memo(function ColumnNode({ data }) {
   return <div className="column-label">{data.label}</div>;
 });
-const RouteEdge = memo(function RouteEdge({ data }) {
+const CableEdge = memo(function CableEdge({ data }) {
   const { points, mode, state, label, kind, order, moving } = data;
-  const st = LINE_STYLE[kind] || LINE_STYLE.http;
-  const end = points[points.length - 1],
-    mid = routeMiddle(points);
+  const mid = routeMiddle(points);
+  const path = routePath(points, mode);
   return (
-    <g className={cx("d-line", state)}>
-      <BaseEdge
-        path={routePath(points, mode)}
-        style={{
-          stroke: state === "on" ? "var(--pencil)" : `var(${st.color})`,
-          strokeWidth: state === "on" ? 2.4 : st.width,
-          strokeDasharray: st.dash
-        }}
-      />
-      <circle cx={end.x} cy={end.y} r={3.6} fill={state === "on" ? "var(--pencil)" : `var(${st.color})`} />
-      {moving && state !== "off" && (
-        <Traffic d={routePath(points, mode)} points={points} order={order} tone={state === "on" ? "var(--pencil)" : `var(${st.color})`} />
-      )}
+    <>
+      <path d={path} className="cable-grip" />
+      <Cable d={path} points={points} kind={kind} state={state} index={order}>
+        {(moving || state === "on") && state !== "off" && <Traffic d={path} points={points} order={order} />}
+      </Cable>
       {state === "on" && label && (
         <EdgeLabelRenderer>
           <div className="route-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>
@@ -74,7 +60,7 @@ const RouteEdge = memo(function RouteEdge({ data }) {
           </div>
         </EdgeLabelRenderer>
       )}
-    </g>
+    </>
   );
 });
 /** Carries the journey being played. It is an edge so that it shares the map's coordinates. */
@@ -82,8 +68,8 @@ const JourneyEdge = memo(function JourneyEdge({ data }) {
   return <Packet key={data.run} d={data.d} about={data.about} frozen={data.frozen} reduced={data.reduced} onArrive={data.onArrive} />;
 });
 const nodeTypes = { part: PartNode, column: ColumnNode };
-const edgeTypes = { route: RouteEdge, journey: JourneyEdge };
-const FIT = { padding: 0.08, maxZoom: 1.25 };
+const edgeTypes = { route: CableEdge, journey: JourneyEdge };
+const FIT = { padding: 0.06, maxZoom: 1.3 };
 
 function Canvas() {
   const { blueprint: bp, graph, report, selection, select, hover, setHover, focus } = useWorkspace();
@@ -162,7 +148,7 @@ function Canvas() {
       })),
       ...bp.components
         .filter(c => drawing.nodes[c.id])
-        .map(c => ({
+        .map((c, order) => ({
           id: c.id,
           type: "part",
           position: drawing.nodes[c.id],
@@ -172,10 +158,12 @@ function Canvas() {
           data: {
             c,
             mode,
+            order,
             sev: sevById.get(c.id) || null,
+            busy: step ? step.from === c.id || step.to === c.id : c.id === active,
             state: step
               ? step.from === c.id || step.to === c.id
-                ? "related"
+                ? "visiting"
                 : onRoute.parts.has(c.id)
                   ? ""
                   : "far"
@@ -199,12 +187,12 @@ function Canvas() {
         .map((c, order) => {
           const on = c.id === active || c.from === active || c.to === active;
           return {
-            id: c.id,
+            id: `${mode}:${c.id}`,
             source: c.from,
             target: c.to,
             type: "route",
             zIndex: related && on ? 1 : 0,
-            data: { points: drawing.edges[c.id], mode, kind: c.kind, label: c.label, order, moving: traffic && !reduced && !onRoute, state: onRoute ? (onRoute.links.has(c.id) ? "" : "off") : related ? (on ? "on" : "off") : "" }
+            data: { id: c.id, points: drawing.edges[c.id], mode, kind: c.kind, label: c.label, order, moving: traffic && !reduced && !onRoute, state: onRoute ? (onRoute.links.has(c.id) ? "" : "off") : related ? (on ? "on" : "off") : "" }
           };
         }),
     [bp, drawing, related, active, mode, traffic, reduced, onRoute]
@@ -231,7 +219,7 @@ function Canvas() {
   // Fit after measuring, and again whenever the space around the map changes.
   useEffect(() => {
     if (!width || !height) return;
-    const t = setTimeout(() => rf.fitView({ ...FIT, duration: 250 }), 40);
+    const t = setTimeout(() => rf.fitView({ ...FIT, duration: 420 }), 40);
     return () => clearTimeout(t);
   }, [drawing, width, height, rf]);
   useEffect(() => {
@@ -266,7 +254,7 @@ function Canvas() {
     );
 
   return (
-    <div className={cx("canvas-wrap sheet-surface", full && "fullscreen")}>
+    <div className={cx("canvas-wrap map bench-ground", full && "fullscreen")}>
       <div className="canvas-toolbar">
         <Segmented
           label="Arrange"
@@ -298,7 +286,7 @@ function Canvas() {
             ]}
             trigger={p => (
               <IconButton label="Download the map" {...p}>
-                <ImageIcon />
+                <Download />
               </IconButton>
             )}
           />
@@ -319,7 +307,7 @@ function Canvas() {
         onNodeClick={(_, n) => n.type === "part" && select(n.id, { focus: false })}
         onNodeMouseEnter={(_, n) => n.type === "part" && setHover(n.id)}
         onNodeMouseLeave={() => setHover(null)}
-        onEdgeClick={(_, e) => e.type === "route" && select(e.id, { focus: false })}
+        onEdgeClick={(_, e) => e.type === "route" && select(e.data.id, { focus: false })}
         onPaneClick={() => select(null)}
         onKeyDown={e => {
           const id = e.target.closest?.(".react-flow__node")?.getAttribute("data-id");
@@ -338,8 +326,7 @@ function Canvas() {
         fitViewOptions={FIT}
         proOptions={{ hideAttribution: true }}
       >
-        <Background id="minor" variant={BackgroundVariant.Lines} gap={20} color="var(--sheet-grid)" />
-        <Background id="major" variant={BackgroundVariant.Lines} gap={100} color="var(--sheet-grid-major)" />
+        <Background gap={28} size={2.6} color="var(--bench-dot)" />
         <Controls position="bottom-right" showInteractive={false} fitViewOptions={{ ...FIT, duration: 250 }} />
       </ReactFlow>
       {step && (
@@ -354,8 +341,9 @@ function Canvas() {
           .filter(([k]) => bp.connections.some(c => c.kind === k))
           .map(([k, s]) => (
             <span key={k}>
-              <svg width="30" height="8" aria-hidden>
-                <path d="M0 4H30" stroke={`var(${s.color})`} strokeWidth="2" strokeDasharray={s.dash} />
+              <svg width="38" height="8" aria-hidden className="cable" style={{ "--cable": `var(${s.color})` }}>
+                <path d="M4 4H34" className="cable-core" />
+                {s.stripe && <path d="M4 4H34" className="cable-stripe" strokeDasharray={s.stripe} />}
               </svg>
               {s.label}
             </span>

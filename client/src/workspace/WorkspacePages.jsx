@@ -25,7 +25,7 @@ function useRouteWorkspace() {
 
 function Loading() {
   return (
-    <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
+    <div className="center-fill">
       <Spinner />
     </div>
   );
@@ -66,7 +66,7 @@ export function DemoWorkspacePage() {
   }, [demo]);
   if (!demo) {
     return (
-      <div style={{ height: "100vh", display: "grid", placeItems: "center" }}>
+      <div className="center-page">
         <EmptyState
           icon={<AlertTriangle />}
           title="Demo not found"
@@ -136,7 +136,7 @@ export function ProjectWorkspacePage() {
 
   if (error) {
     return (
-      <div style={{ height: "100vh", display: "grid", placeItems: "center" }}>
+      <div className="center-page">
         <EmptyState
           icon={<XCircle />}
           title="Could not open this project"
@@ -155,7 +155,7 @@ export function ProjectWorkspacePage() {
   }
   if (!state)
     return (
-      <div style={{ height: "100vh" }}>
+      <div className="center-page">
         <Loading />
       </div>
     );
@@ -217,7 +217,7 @@ function DraftProject({ project, lastRun }) {
     ["Must respect", spec.constraints]
   ];
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
+    <div className="draft">
       <header className="simple-bar">
         <Logo to="/app" compact />
         <Link to="/app/projects" className="ws-back">
@@ -225,10 +225,10 @@ function DraftProject({ project, lastRun }) {
           All projects
         </Link>
       </header>
-      <div className="ws-page" style={{ maxWidth: 860 }}>
+      <div className="ws-page narrow arrive">
         <div className="ws-page-head">
           <div>
-            <h1 className="page-title">{project.name}</h1>
+            <h1 className="display">{project.name}</h1>
             <p>Your description is saved. Generate the blueprint when you are ready.</p>
           </div>
           <div className="row">
@@ -281,10 +281,10 @@ function DraftProject({ project, lastRun }) {
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k}>
-                  <div className="section-title" style={{ marginBottom: 4 }}>
+                  <div className="section-title">
                     {k}
                   </div>
-                  <p style={{ whiteSpace: "pre-wrap" }}>{v}</p>
+                  <p className="as-typed">{v}</p>
                 </div>
               ))}
           </div>

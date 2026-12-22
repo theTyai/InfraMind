@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Braces, Send, Lock, Repeat, Gauge, Clock } from "lucide-react";
+import { Braces, Send, Lock, Repeat, Gauge } from "lucide-react";
 import { HTTP_METHODS, curlFor, examplePayload, mockRequest, pathParams } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
@@ -67,7 +67,7 @@ export default function ApiExplorer() {
                 <button
                   key={m}
                   aria-pressed={methods.has(m)}
-                  style={methods.has(m) ? { color: `var(--m-${m.toLowerCase()})` } : undefined}
+                  className={`method method-${m}`}
                   onClick={() =>
                     setMethods(s => {
                       const n = new Set(s);
@@ -92,7 +92,7 @@ export default function ApiExplorer() {
           </div>
         </div>
         {groups.length === 0 && (
-          <div className="faint" style={{ padding: 12, fontSize: 12 }}>
+          <div className="muted card-pad">
             No endpoints match.
           </div>
         )}
@@ -126,116 +126,115 @@ export default function ApiExplorer() {
 
 function EndpointDetail({ ep }) {
   const { blueprint: bp, select } = useWorkspace();
-  const [tab, setTab] = useState("contract");
-  const params = pathParams(ep.path);
+  const [tool, setTool] = useState("try");
+  const params = [
+    ...pathParams(ep.path).map(name => ({ name, where: "path", type: "string", required: true })),
+    ...ep.query.map(p => ({ ...p, where: "query" }))
+  ];
   const reqExample = examplePayload(ep.requestBody);
   return (
-    <div className="split-detail">
-      <div className="ep-head">
-        <MethodBadge method={ep.method} />
-        <h2>{ep.path}</h2>
-      </div>
-      <p className="muted">
-        {ep.summary}
-        {ep.description && ep.description !== ep.summary ? `. ${ep.description}` : ""}
-      </p>
-      <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-        <Badge tone={ep.auth === "public" ? "warning" : undefined}>
-          <Lock />
-          {AUTH_LABEL[ep.auth] || ep.auth}
-        </Badge>
-        {ep.idempotent && (
-          <Badge>
-            <Repeat />
-            Safe to retry
+    <div className="ep-page arrive">
+      <header className="ep-top">
+        <div className="ep-head">
+          <MethodBadge method={ep.method} />
+          <h2>{ep.path}</h2>
+        </div>
+        <p>
+          {ep.summary}
+          {ep.description && ep.description !== ep.summary ? `. ${ep.description}` : ""}
+        </p>
+        <div className="row wrap">
+          <Badge tone={ep.auth === "public" ? "warning" : undefined}>
+            <Lock />
+            {AUTH_LABEL[ep.auth] || ep.auth}
           </Badge>
-        )}
-        {ep.rateLimited && (
-          <Badge>
-            <Gauge />
-            Rate limited
-          </Badge>
-        )}
-        <Button size="sm" onClick={() => select(ep.id, { focus: false })}>
-          What depends on this
-        </Button>
+          {ep.idempotent && (
+            <Badge>
+              <Repeat />
+              Safe to retry
+            </Badge>
+          )}
+          {ep.rateLimited && (
+            <Badge>
+              <Gauge />
+              Rate limited
+            </Badge>
+          )}
+          <button className="link-btn" onClick={() => select(ep.id, { focus: false })}>
+            What depends on this
+          </button>
+        </div>
+      </header>
+      <section className="ep-route" aria-label="Where this request goes">
+        <RequestJourney bp={bp} ep={ep} onPick={id => select(id, { focus: false })} />
+      </section>
+      <div className="ep-columns">
+        <section className="ep-contract">
+          <h3>What you send</h3>
+          {params.length > 0 && (
+            <ul className="param-list">
+              {params.map(p => (
+                <li key={`${p.where}-${p.name}`}>
+                  <code>{p.name}</code>
+                  <span className="muted">
+                    {p.type} in the {p.where}
+                    {p.required ? "" : ", optional"}
+                  </span>
+                  {p.description && <p>{p.description}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {reqExample != null && reqExample !== "" && <CodeBlock title="Body" lang="json" code={prettyJson(reqExample)} maxHeight={300} />}
+          {!params.length && (reqExample == null || reqExample === "") && <p className="muted">Nothing but the address.</p>}
+          {ep.collections.length > 0 && (
+            <>
+              <h3>Data it touches</h3>
+              <div className="refs inline">
+                {ep.collections.map(c => (
+                  <Ref key={c} id={c} />
+                ))}
+              </div>
+            </>
+          )}
+          <h3>What comes back</h3>
+          <Responses responses={ep.responses} />
+        </section>
+        <section className="console" data-theme="dark" aria-label="Console">
+          <Tabs
+            value={tool}
+            onChange={setTool}
+            tabs={[
+              { id: "try", label: "Try it" },
+              { id: "curl", label: "cURL" }
+            ]}
+          />
+          {tool === "try" ? <TryIt ep={ep} bp={bp} /> : <CodeBlock title="Run this in a terminal" lang="sh" code={curlFor(ep)} />}
+        </section>
       </div>
-      <div className="refs inline">
-        {ep.component && <Ref id={ep.component} />}
-        {ep.collections.map(c => (
-          <Ref key={c} id={c} />
+    </div>
+  );
+}
+
+const tone = status => (status < 300 ? "ok" : status < 500 ? "bad" : "err");
+
+/** One response at a time, chosen by its status. */
+function Responses({ responses }) {
+  const [at, setAt] = useState(0);
+  const r = responses[at];
+  if (!r) return <p className="muted">No responses are described.</p>;
+  return (
+    <div className="responses">
+      <div role="group" aria-label="Responses">
+        {responses.map((x, i) => (
+          <button key={x.status} className={cx("resp-status", tone(x.status))} aria-pressed={i === at} onClick={() => setAt(i)}>
+            {x.status}
+          </button>
         ))}
       </div>
-      <RequestJourney bp={bp} ep={ep} onPick={id => select(id, { focus: false })} />
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "contract", label: "Request and responses" },
-          { id: "try", label: "Try it" },
-          { id: "curl", label: "cURL" }
-        ]}
-      />
-      {tab === "contract" && (
-        <>
-          {(params.length > 0 || ep.query.length > 0) && (
-            <div className="card">
-              <table className="param-table">
-                <thead>
-                  <tr>
-                    <th>Parameter</th>
-                    <th>In</th>
-                    <th>Type</th>
-                    <th>Required</th>
-                    <th>Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {params.map(p => (
-                    <tr key={`p-${p}`}>
-                      <td className="mono">{p}</td>
-                      <td>path</td>
-                      <td className="mono faint">string</td>
-                      <td>yes</td>
-                      <td />
-                    </tr>
-                  ))}
-                  {ep.query.map(p => (
-                    <tr key={`q-${p.name}`}>
-                      <td className="mono">{p.name}</td>
-                      <td>query</td>
-                      <td className="mono faint">{p.type}</td>
-                      <td>{p.required ? "yes" : "no"}</td>
-                      <td className="muted">{p.description}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {reqExample != null && reqExample !== "" && (
-            <CodeBlock title="Request body" lang="json" code={prettyJson(reqExample)} maxHeight={300} />
-          )}
-          <div className="section-title">Responses</div>
-          {ep.responses.length === 0 && <p className="faint">No responses declared.</p>}
-          {ep.responses.map(r => (
-            <CodeBlock
-              key={r.status}
-              lang="json"
-              maxHeight={260}
-              title={
-                <span className="row">
-                  <span className={cx("resp-status", r.status < 300 ? "ok" : r.status < 500 ? "bad" : "err")}>{r.status}</span>
-                  <span className="muted">{r.description}</span>
-                </span>
-              }
-              code={r.body == null ? "// no body" : prettyJson(examplePayload(r.body))}
-            />
-          ))}
-        </>
-      )}
-      {tab === "try" && <TryIt ep={ep} bp={bp} />}
-      {tab === "curl" && <CodeBlock title="cURL" lang="sh" code={curlFor(ep)} />}
+      <div key={r.status} className="arrive">
+        <CodeBlock lang="json" maxHeight={300} title={r.description || `Status ${r.status}`} code={r.body == null ? "// no body" : prettyJson(examplePayload(r.body))} />
+      </div>
     </div>
   );
 }
@@ -251,12 +250,12 @@ function TryIt({ ep, bp }) {
   const send = () => {
     const headers = {};
     if (idem) headers["idempotency-key"] = crypto.randomUUID?.() || String(Date.now());
-    setRes(mockRequest(bp, { method: ep.method, path, headers, body: hasBody ? body : undefined, authenticated: authed, role }));
+    setRes({ ...mockRequest(bp, { method: ep.method, path, headers, body: hasBody ? body : undefined, authenticated: authed, role }), at: Date.now() });
   };
   return (
     <div className="try-panel">
       <p className="muted">
-        This answers from the blueprint, in your browser. Untick Signed in to see the request refused.
+        A mock server in your browser answers from the blueprint. Untick Signed in to see it refuse.
       </p>
       <div className="try-row">
         <MethodBadge method={ep.method} />
@@ -271,14 +270,14 @@ function TryIt({ ep, bp }) {
           Send
         </Button>
       </div>
-      <div className="try-row" style={{ fontSize: 12 }}>
+      <div className="try-row">
         <label className="checkbox">
           <input type="checkbox" checked={authed} onChange={e => setAuthed(e.target.checked)} />
           Signed in
         </label>
         <label className="checkbox">
           Role{" "}
-          <select className="select" style={{ width: "auto" }} value={role} onChange={e => setRole(e.target.value)}>
+          <select className="select" value={role} onChange={e => setRole(e.target.value)}>
             <option value="user">user</option>
             <option value="admin">admin</option>
             <option value="service">service</option>
@@ -296,25 +295,23 @@ function TryIt({ ep, bp }) {
           value={body}
           onChange={e => setBody(e.target.value)}
           aria-label="Request body"
-          style={{ fontSize: 12 }}
         />
       )}
       {res && (
+        <div key={res.at} className={cx("answer", tone(res.status))} aria-live="polite">
         <CodeBlock
           lang="json"
           maxHeight={360}
           title={
             <span className="row">
-              <span className={cx("resp-status", res.status < 300 ? "ok" : res.status < 500 ? "bad" : "err")}>{res.status}</span>
-              <span className="faint row" style={{ gap: 4 }}>
-                <Clock width={11} />
-                {res.latencyMs} ms
-              </span>
-              {res.endpointId && <span className="faint mono">{res.endpointId}</span>}
+              <span className={cx("resp-status", tone(res.status))}>{res.status}</span>
+              <span>{res.status < 300 ? "It worked" : res.status < 500 ? "Refused" : "The server failed"}</span>
+              <span className="muted">{res.latencyMs} ms</span>
             </span>
           }
           code={res.body == null ? "// 204 No Content" : JSON.stringify(res.body, null, 2)}
         />
+        </div>
       )}
     </div>
   );

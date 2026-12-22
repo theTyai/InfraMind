@@ -4,10 +4,11 @@ import { analyzeImpact, standings } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { CompilerBadge } from "../../components/common";
-import { Button, CodeBlock, Dialog, EmptyState, HealthRing, Meter, Tabs } from "../../components/ui";
+import { Button, CodeBlock, Dialog, EmptyState, Dial, Meter, Tabs } from "../../components/ui";
 import { Projects } from "../../lib/api";
 import { useToast } from "../../context/AppContext";
-import { cx, plainMessage, plural } from "../../lib/format";
+import { SystemDrawing } from "../../components/Bench";
+import { cx, healthReading, plainMessage, plural } from "../../lib/format";
 
 /** The compiler's rule groups, in everyday words. */
 const GROUP_LABEL = {
@@ -68,6 +69,15 @@ export default function ValidateWorkspace() {
   const findings = report.findings
     .filter(f => !suite || f.suite === suite)
     .sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+  // The parts behind the findings that need attention.
+  const where = useMemo(() => {
+    const ids = report.findings
+      .filter(f => f.artifactId && f.severity !== "info" && (!suite || f.suite === suite))
+      .map(f => w.graph.index.get(f.artifactId))
+      .map(n => (n?.collection === "components" ? n.id : n?.artifact.component))
+      .filter(Boolean);
+    return [...new Set(ids)];
+  }, [report, suite, w.graph]);
   const rules = report.rules.filter(r => !suite || r.suite === suite);
   const counts = useMemo(() => standings(w.blueprint, report), [w.blueprint, report]);
   const verdict = errors
@@ -78,44 +88,48 @@ export default function ValidateWorkspace() {
 
   return (
     <div className="ws-page">
-      <div className="checks-head">
-        <HealthRing value={Math.round((passed / Math.max(1, evaluated)) * 100)} status={report.status} size={76} text={`${passed}/${evaluated}`} />
-        <div className="grow">
+      <section className="checks-head" data-theme="dark">
+        <Dial value={healthReading(report.counts)} width={250} label={`${passed} of ${evaluated} checks pass`} />
+        <div className="checks-verdict">
           <h2>{verdict}</h2>
-          <p className="muted">
+          <p>
             {passed} of {evaluated} checks pass{passed < evaluated && !errors && !warnings ? ", and the rest are only suggestions" : ""}. They follow fixed rules, so the same blueprint always gets the same result.
           </p>
-          <p className="standings">
-            <span>
-              <CheckCircle2 className="sev-ok" aria-hidden /> {plural(counts.checked, "item")} checked
-            </span>
-            <span>
-              <AlertTriangle className="sev-warning" aria-hidden /> {counts.review} to review
-            </span>
-            <span>
-              <Info className="sev-info" aria-hidden /> {counts.advice} advice only, which no rule can check
-            </span>
-          </p>
+          <Button variant="primary" icon={<Play />} loading={running} onClick={run}>
+            Run checks
+          </Button>
         </div>
-        <Button icon={<Play />} loading={running} onClick={run}>
-          Run checks
-        </Button>
-      </div>
+        <dl className="standings">
+          <div>
+            <dt>{counts.checked === 1 ? "item" : "items"} checked</dt>
+            <dd>{counts.checked}</dd>
+          </div>
+          <div>
+            <dt>to review</dt>
+            <dd>{counts.review}</dd>
+          </div>
+          <div>
+            <dt>advice only, which no rule can check</dt>
+            <dd>{counts.advice}</dd>
+          </div>
+        </dl>
+      </section>
 
       <div className="checks">
         <div className="suite-list" role="group" aria-label="Show checks about">
-          <button className={cx("suite-row", !suite && "active")} aria-pressed={!suite} onClick={() => setSuite(null)}>
-            <span>All checks</span>
-            <span className="muted">
-              {passed}/{evaluated}
+          <button className="suite-row" aria-pressed={!suite} onClick={() => setSuite(null)}>
+            <strong>All checks</strong>
+            <Lamps total={evaluated} passed={passed} failed={errors} />
+            <span>
+              {passed} of {evaluated} pass
             </span>
           </button>
           {report.suites.map(s => (
-            <button key={s.id} className={cx("suite-row", suite === s.id && "active")} aria-pressed={suite === s.id} onClick={() => setSuite(s.id)}>
-              {s.failed ? <XCircle className="sev-error" /> : s.warnings ? <AlertTriangle className="sev-warning" /> : <CheckCircle2 className="sev-ok" />}
-              <span>{GROUP_LABEL[s.id] || s.name}</span>
-              <span className="muted">
-                {s.passed}/{s.checks - s.notEvaluated}
+            <button key={s.id} className="suite-row" aria-pressed={suite === s.id} onClick={() => setSuite(s.id)}>
+              <strong>{GROUP_LABEL[s.id] || s.name}</strong>
+              <Lamps total={s.checks - s.notEvaluated} passed={s.passed} failed={s.failed} />
+              <span>
+                {s.passed} of {s.checks - s.notEvaluated} pass
               </span>
             </button>
           ))}
@@ -135,7 +149,14 @@ export default function ValidateWorkspace() {
             (findings.length === 0 ? (
               <EmptyState icon={<CheckCircle2 />} title="Nothing to review here" body="Every check in this group passes." />
             ) : (
-              <ul className="findings">
+              <>
+              {where.length > 0 && (
+                <figure className="where bench-surface">
+                  <SystemDrawing bp={w.blueprint} marked={where} onPick={id => w.select(id, { focus: false })} />
+                  <figcaption>{where.length === 1 ? "This part is involved" : `These ${where.length} parts are involved`}</figcaption>
+                </figure>
+              )}
+              <ul className="findings in-turn" key={suite}>
                 {findings.map(f => {
                   const S = SEVERITY[f.severity];
                   return (
@@ -160,6 +181,7 @@ export default function ValidateWorkspace() {
                   );
                 })}
               </ul>
+              </>
             ))}
           {tab === "coverage" && <Coverage coverage={report.coverage} />}
           {tab === "rules" && (
@@ -183,6 +205,17 @@ export default function ValidateWorkspace() {
       </div>
       {repair && <RepairDialog finding={repair} onClose={() => setRepair(null)} />}
     </div>
+  );
+}
+
+/** One lamp for each check: lit green when it passes, red when it fails, amber otherwise. */
+function Lamps({ total, passed, failed }) {
+  return (
+    <span className="lamps" aria-hidden>
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={cx("lamp", i < passed ? "ok" : i < passed + failed ? "bad" : "warn")} />
+      ))}
+    </span>
   );
 }
 

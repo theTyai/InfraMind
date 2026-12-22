@@ -27,6 +27,7 @@ import { useWorkspace } from "./WorkspaceContext";
 import { Explorer } from "./Explorer";
 import { Inspector } from "./Inspector";
 import { Logo } from "../components/common";
+import { Mark, Marks } from "../components/Motion";
 import { Badge, Button, Dropdown, IconButton } from "../components/ui";
 import { useCommandPalette, useCommands } from "../components/CommandPalette";
 import { useAuth, useTheme, useToast } from "../context/AppContext";
@@ -129,6 +130,7 @@ export function WorkspaceShell({ children, flush, banner }) {
   const w = useWorkspace();
   const { panels, setPanels, toggleExplorer, report } = w;
   const page = usePage();
+  const { user } = useAuth();
   const toast = useToast();
   const startWidth = useRef(0);
   const open = id => w.go(PAGES[id].ws, PAGES[id].sub);
@@ -216,31 +218,37 @@ export function WorkspaceShell({ children, flush, banner }) {
   const issues = report.counts.errors || report.counts.warnings;
   return (
     <div className="ws">
-      <header className="ws-bar">
-        <ProjectHead />
-        <Actions onExport={exportOpenApi} />
-      </header>
-      <nav ref={tabs} className="ws-tabs" aria-label="Project pages">
-        {GROUPS.map((g, i) => (
-          <div key={i} className="ws-tab-group" role="group" aria-label={g.label}>
-            {g.pages.map(id => {
-              const P = PAGES[id];
-              return (
-                <button key={id} className={cx("ws-tab", page === id && "active")} aria-current={page === id ? "page" : undefined} title={P.about} onClick={() => open(id)}>
-                  <P.icon aria-hidden />
-                  <span>{P.label}</span>
-                  {id === "validate" && issues > 0 && (
-                    <span className={cx("nav-count", report.counts.errors > 0 && "bad")} aria-label={`${issues} to review`}>
-                      {issues}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+      <div className="ws-rail">
+        <Logo to={w.mode === "demo" && !user ? "/" : "/app"} compact />
+        <nav ref={tabs} aria-label="Project pages">
+          <Marks>
+            {GROUPS.map((g, i) => (
+              <div key={i} className="ws-group" role="group" aria-label={g.label}>
+                {g.pages.map(id => {
+                  const P = PAGES[id];
+                  return (
+                    <button key={id} className="ws-tab" aria-current={page === id ? "page" : undefined} title={P.about} onClick={() => open(id)}>
+                      {page === id && <Mark className="rail-mark" />}
+                      <P.icon aria-hidden />
+                      <span>{P.label}</span>
+                      {id === "validate" && issues > 0 && (
+                        <span className={cx("ws-count", report.counts.errors > 0 && "bad")} aria-label={`${issues} to review`}>
+                          {issues}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </Marks>
+        </nav>
+      </div>
       <div className="ws-column">
+        <header className="ws-bar">
+          <ProjectHead />
+          <Actions onExport={exportOpenApi} />
+        </header>
         <h1 className="sr-only">{PAGES[page].label}</h1>
         {banner}
         <div className="ws-body">
@@ -301,10 +309,9 @@ function ProjectHead() {
   };
   return (
     <div className="ws-project">
-      <Logo to={back} compact />
       <Link to={back} className="ws-back">
         <ArrowLeft aria-hidden />
-        <span className="hide-sm">{w.mode === "demo" ? (user ? "Templates" : "Home") : "All projects"}</span>
+        <span className="hide-md">{w.mode === "demo" ? (user ? "Templates" : "Home") : "All projects"}</span>
       </Link>
       <input
         className="ws-name"
@@ -394,9 +401,11 @@ function Actions({ onExport }) {
   const { theme, toggle } = useTheme();
   return (
     <div className="ws-bar-actions">
-        <IconButton label="Search this blueprint" shortcut="Ctrl K" onClick={palette.open}>
-          <Search />
-        </IconButton>
+        <button className="ws-search" onClick={palette.open} aria-label="Search this blueprint">
+          <Search aria-hidden />
+          <span className="hide-md">Search</span>
+          <kbd className="kbd hide-md">Ctrl K</kbd>
+        </button>
         <IconButton label="All items" shortcut="Ctrl B" active={w.panels.explorer} onClick={w.toggleExplorer}>
           <List />
         </IconButton>

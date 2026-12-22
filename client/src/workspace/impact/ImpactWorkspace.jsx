@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Sparkles, Check, X, Plus, Minus, PencilLine, ShieldAlert, History, Info, ChevronDown } from "lucide-react";
-import { analyzeImpact, blastRadius, artifactName } from "@inframind/engine";
+import { analyzeImpact, applyPatch, artifactName, blastRadius } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref, ITEM_LABEL } from "../Ref";
 import { ImpactMap, Consequences } from "./ImpactMap";
 import { FieldChange } from "./FieldChange";
-import { Sheet, SystemDrawing } from "../../components/Sheet";
-import { Badge, Button, Segmented, Textarea, SearchInput, ConfirmDialog } from "../../components/ui";
-import { CompilerBadge } from "../../components/common";
+import { SystemDrawing } from "../../components/Bench";
+import { Badge, Button, Dial, Segmented, Textarea, SearchInput, ConfirmDialog } from "../../components/ui";
+import { Delta } from "../../components/Delta";
 import { Projects } from "../../lib/api";
 import { useAuth, useToast } from "../../context/AppContext";
-import { cx, plainMessage, plural, summariseDiff, timeAgo } from "../../lib/format";
+import { cx, healthReading, plainMessage, plural, summariseDiff, timeAgo } from "../../lib/format";
 import { fuzzyScore } from "../../lib/fuzzy";
 
 const EXAMPLES = [
@@ -40,6 +40,7 @@ export default function ImpactWorkspace() {
   const [history, setHistory] = useState([]);
   const [allChanges, setAllChanges] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [view, setView] = useState("now");
   const canPersist = w.mode === "project" && w.viewingVersion == null;
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function ImpactWorkspace() {
   };
 
   const clear = () => {
+    setView("now");
     setAnalysis(null);
     setOps(null);
     setChange(null);
@@ -190,7 +192,7 @@ export default function ImpactWorkspace() {
     }
   };
 
-  // Which parts to mark on the drawing: yellow for what changes, red for what that reaches.
+  // Which parts to mark on the drawing: pink for what changes, amber for what that reaches.
   const drawing = useMemo(() => {
     const isPart = id => w.blueprint.components.some(c => c.id === id);
     if (analysis) {
@@ -198,7 +200,8 @@ export default function ImpactWorkspace() {
       const owner = e => (isPart(e.id) ? e.id : w.graph.index.get(e.id)?.artifact.component);
       return {
         marked: [...modified, ...removed].map(owner).filter(Boolean),
-        affected: [...analysis.impact.direct, ...analysis.impact.transitive].map(x => x.id).filter(isPart)
+        affected: [...analysis.impact.direct, ...analysis.impact.transitive].map(x => x.id).filter(isPart),
+        removed: removed.map(e => e.id).filter(isPart)
       };
     }
     return {
@@ -206,6 +209,19 @@ export default function ImpactWorkspace() {
       affected: radius ? [...radius.direct, ...radius.transitive].map(x => x.id).filter(isPart) : []
     };
   }, [analysis, picked, radius, w.blueprint, w.graph]);
+
+  // The same system with the change made, to compare with.
+  const after = useMemo(() => {
+    if (!analysis || !ops) return null;
+    try {
+      const bp = applyPatch(w.blueprint, ops);
+      const owner = e => (e.collection === "components" ? e.id : w.graph.index.get(e.id)?.artifact.component || e.after?.component);
+      return { bp, marked: [...analysis.diff.added, ...analysis.diff.modified].map(owner).filter(id => bp.components.some(c => c.id === id)) };
+    } catch {
+      return null;
+    }
+  }, [analysis, ops, w.blueprint, w.graph]);
+  const showAfter = view === "after" && after;
 
   const changes = analysis ? ["removed", "added", "modified"].flatMap(kind => analysis.diff[kind].map(entry => ({ kind, entry }))) : [];
   const shownChanges = allChanges ? changes : changes.slice(0, 6);
@@ -238,7 +254,7 @@ export default function ImpactWorkspace() {
               <Info />
               <span>
                 Describing changes in words needs your own project. In this example you can <strong>pick items</strong>, or click parts of the
-                drawing.
+                map.
               </span>
             </div>
           ) : !ai.configured ? (
@@ -259,7 +275,7 @@ export default function ImpactWorkspace() {
               <Button variant="primary" icon={<Sparkles />} loading={busy} disabled={!prompt.trim() || !canPersist} onClick={proposeAi}>
                 Show me what changes
               </Button>
-              <div className="stack" style={{ gap: 6 }}>
+              <div className="stack">
                 <span className="muted">Or try one of these:</span>
                 {EXAMPLES.map(x => (
                   <button key={x} className="chip" onClick={() => setPrompt(x)}>
@@ -271,7 +287,7 @@ export default function ImpactWorkspace() {
           ))}
         {mode === "pick" && (
           <>
-            <p className="muted">Tick what you want to change, or click it on the drawing.</p>
+            <p className="muted">Tick what you want to change, or click it on the map.</p>
             <SearchInput
               placeholder="Find by name"
               value={pickQ}
@@ -358,7 +374,7 @@ export default function ImpactWorkspace() {
       </section>
 
       <section className="impact-result" aria-label="What it affects" aria-live="polite">
-        <div className="verdict">
+        <header className="verdict">
           <h2>
             {analysis
               ? title || "Your change"
@@ -377,43 +393,67 @@ export default function ImpactWorkspace() {
                 : "Nothing relies on it, so it is safe to change."}
             </p>
           ) : (
-            <p>Yellow marks what you change. Red marks what that affects.</p>
+            <p>Pink marks what you change. Amber marks what that affects.</p>
           )}
           {change?.rationale && <p>{change.rationale}</p>}
-          {analysis && (
-            <div className="verdict-actions">
-              <span className="row wrap">
-                Checks now <CompilerBadge summary={analysis.compiler.before} /> and after <CompilerBadge summary={analysis.compiler.after} />
-              </span>
-              {w.mode === "demo" ? (
-                <span className="row">
-                  <span className="muted">This is a preview. Examples can't be changed.</span>
-                  <Button onClick={clear}>Discard preview</Button>
-                </span>
-              ) : !canPersist ? (
-                <span className="muted">You are looking at an old version. Go to the current one to save changes.</span>
-              ) : change && change.status !== "proposed" ? (
-                <span className="muted">
-                  {CHANGE_STATUS[change.status]}
-                  {change.resultVersion ? ` as version ${change.resultVersion}` : ""}.
-                </span>
-              ) : (
-                <span className="row">
-                  <Button icon={<X />} onClick={() => (change ? setConfirm("reject") : clear())} disabled={busy}>
-                    Discard
-                  </Button>
-                  <Button variant="primary" icon={<Check />} onClick={() => setConfirm("accept")} loading={busy}>
-                    Save as version {w.headVersion + 1}
-                  </Button>
-                </span>
-              )}
-            </div>
+        </header>
+
+        <div className="impact-stage bench-surface">
+          {after && (
+            <Segmented
+              label="Show the system"
+              value={view}
+              onChange={setView}
+              options={[
+                { id: "now", label: "What it touches" },
+                { id: "after", label: "After the change" }
+              ]}
+            />
+          )}
+          {showAfter ? (
+            <SystemDrawing key="after" bp={after.bp} marked={after.marked} plot />
+          ) : (
+            <SystemDrawing bp={w.blueprint} marked={drawing.marked} affected={drawing.affected} removed={drawing.removed} onPick={togglePick} />
           )}
         </div>
 
-        <Sheet>
-          <SystemDrawing bp={w.blueprint} marked={drawing.marked} affected={drawing.affected} onPick={togglePick} />
-        </Sheet>
+        {analysis && (
+          <div className="decide" data-theme="dark">
+            <Reading title="Now" summary={analysis.compiler.before} />
+            <Reading title="After" summary={analysis.compiler.after} />
+            <div className="decide-words">
+              <h3>
+                {analysis.compiler.introduced.length
+                  ? `It brings ${plural(analysis.compiler.introduced.length, "new finding")}`
+                  : analysis.compiler.resolved.length
+                    ? `It clears up ${plural(analysis.compiler.resolved.length, "finding")}`
+                    : "The checks see no difference"}
+              </h3>
+              {w.mode === "demo" ? (
+                <>
+                  <p>This is a preview. Examples can't be changed.</p>
+                  <Button onClick={clear}>Discard preview</Button>
+                </>
+              ) : !canPersist ? (
+                <p>You are looking at an old version. Go to the current one to save changes.</p>
+              ) : change && change.status !== "proposed" ? (
+                <p>
+                  {CHANGE_STATUS[change.status]}
+                  {change.resultVersion ? ` as version ${change.resultVersion}` : ""}.
+                </p>
+              ) : (
+                <div className="row wrap">
+                  <Button variant="primary" icon={<Check />} onClick={() => setConfirm("accept")} loading={busy}>
+                    Save as version {w.headVersion + 1}
+                  </Button>
+                  <Button icon={<X />} onClick={() => (change ? setConfirm("reject") : clear())} disabled={busy}>
+                    Discard
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {analysis && <Consequences analysis={analysis} />}
         {analysis && <ImpactMap analysis={analysis} />}
@@ -476,6 +516,17 @@ export default function ImpactWorkspace() {
   );
 }
 
+function Reading({ title, summary }) {
+  const { errors = 0, warnings = 0, passed = 0, evaluated = 0 } = summary || {};
+  return (
+    <div className="reading-dial">
+      <Dial value={healthReading({ errors, passed, evaluated })} width={132} label={`${title}: ${plural(errors, "problem")}, ${warnings} to review`} />
+      <strong>{title}</strong>
+      <span>{errors ? `${plural(errors, "problem")}` : warnings ? `${warnings} to review` : "No problems"}</span>
+    </div>
+  );
+}
+
 const CHANGE_STATUS = { proposed: "Waiting for you", accepted: "Saved", rejected: "Discarded", stale: "Out of date" };
 
 function ReachGroup({ title, items }) {
@@ -527,15 +578,9 @@ function DiffCard({ kind, entry }) {
       </button>
       {open &&
         entry.changes?.map(c => (
-          <div key={c.field} className="diff-field">
-            <span>{c.field}</span>
-            <div>
-              <div className="diff-before">{short(c.before)}</div>
-              <div className="diff-after">{short(c.after)}</div>
-            </div>
-          </div>
+          <Delta key={c.field} field={c.field} before={c.before} after={c.after} />
         ))}
-      {open && kind === "added" && entry.after && <div className="diff-field single diff-after">{short(entry.after)}</div>}
+      {open && kind === "added" && entry.after && <div className="diff-field single diff-added">{short(entry.after)}</div>}
     </div>
   );
 }

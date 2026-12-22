@@ -3,7 +3,8 @@ import { X, AlertTriangle, XCircle, Info, KeyRound, Link2, Lock, Repeat, Gauge, 
 import { itemStanding, neighbourhood } from "@inframind/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { Ref, ITEM_LABEL } from "./Ref";
-import { KindIcon, KIND_LABEL } from "../components/common";
+import { KIND_LABEL } from "../components/common";
+import { PartPicture } from "../components/flow/PartArt";
 import { Badge, Button, IconButton, MethodBadge } from "../components/ui";
 import { plainMessage } from "../lib/format";
 
@@ -25,10 +26,10 @@ export function Inspector() {
     <div className="inspector">
       <div className="insp-head">
         <div className="grow">
+          {node.collection === "components" && <PartPicture kind={a.kind} size={118} />}
           <div className="insp-kind">{node.collection === "components" ? KIND_LABEL[a.kind] : ITEM_LABEL[node.collection].one}</div>
           <h3 className={node.collection === "endpoints" ? "mono" : undefined}>
-            {node.collection === "components" && <KindIcon kind={a.kind} size={20} />}
-            {node.collection === "endpoints" && <MethodBadge method={a.method} />}
+                        {node.collection === "endpoints" && <MethodBadge method={a.method} />}
             <span>{node.collection === "endpoints" ? a.path : node.name}</span>
           </h3>
         </div>
@@ -159,7 +160,7 @@ function CollectionDetails({ c, Link }) {
               <span className="mono faint truncate" title={f.type}>
                 {f.type}
               </span>
-              <span className="row" style={{ gap: 3, justifyContent: "flex-end" }}>
+              <span className="row">
                 {f.primary && (
                   <Badge tone="warning" square title="Primary key">
                     <KeyRound />
@@ -195,7 +196,7 @@ function CollectionDetails({ c, Link }) {
       {c.indexes.length > 0 && (
         <Section title="Compound indexes">
           {c.indexes.map((ix, i) => (
-            <div key={i} className="mono" style={{ fontSize: 12 }}>
+            <div key={i} className="mono index-line">
               {`{ ${ix.fields.map(f => `${f}: 1`).join(", ")} }`}
               {ix.unique && (
                 <Badge tone="violet" square>
@@ -256,7 +257,7 @@ function EndpointDetails({ e, Link }) {
         <KV
           k="Responses"
           v={
-            <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+            <span className="row wrap">
               {e.responses.map(r => (
                 <Badge key={r.status} tone={r.status < 300 ? "success" : r.status < 500 ? "warning" : "error"} square>
                   {r.status}

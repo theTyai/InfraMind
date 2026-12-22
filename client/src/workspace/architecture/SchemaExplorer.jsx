@@ -3,11 +3,11 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  BackgroundVariant,
   Controls,
   Handle,
   Position,
-  MarkerType,
+  EdgeLabelRenderer,
+  getBezierPath,
   useReactFlow
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -16,48 +16,72 @@ import { toMongooseModel, toMermaidER } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Badge, CodeBlock, EmptyState, MethodBadge, SearchInput, Segmented } from "../../components/ui";
-import { layoutCollections, ENTITY_W } from "../../lib/layout";
+import { layoutCollections, ENTITY_W, MAX_FIELDS } from "../../lib/layout";
+import { Cable } from "../../components/flow/Cable";
+import { Traffic } from "../../components/flow/Packet";
 import { cx, plural } from "../../lib/format";
 import { fuzzyScore } from "../../lib/fuzzy";
-import { useTheme } from "../../context/AppContext";
 
-const MAX_FIELDS = 14;
+/** How far down the card a field's socket sits. Fields past the shown ones share the last line. */
+const HEAD = 56;
+const ROW = 27;
+const socketAt = i => HEAD + Math.min(i, MAX_FIELDS) * ROW + ROW / 2;
 
 const EntityNode = memo(function EntityNode({ data }) {
-  const { c, state } = data;
+  const { c, state, order } = data;
   return (
-    <div className={cx("entity", state)}>
-      <Handle type="target" position={Position.Left} />
+    <div className={cx("entity", state)} style={{ "--i": order }}>
+      <Handle type="source" position={Position.Right} style={{ top: HEAD / 2 }} />
       <div className="entity-head">
-        <Database />
-        {c.name}
+        <Database aria-hidden />
+        <span className="truncate">{c.name}</span>
       </div>
       {c.fields.slice(0, MAX_FIELDS).map(f => (
-        <div key={f.name} className="entity-field">
+        <div key={f.name} className={cx("entity-field", f.ref && "linked")}>
           <span className="truncate">
             {f.name}
             {f.required ? "" : "?"}
           </span>
+          {f.primary && <span className="flag pk">Key</span>}
+          {f.ref && <span className="flag fk">Link</span>}
+          {f.unique && !f.primary && <span className="flag uq">Unique</span>}
           <span className="t" title={f.type}>
             {f.type}
           </span>
-          <span className="row" style={{ gap: 2 }}>
-            {f.primary && <span className="flag pk">Key</span>}
-            {f.ref && <span className="flag fk">Link</span>}
-            {f.unique && !f.primary && <span className="flag uq">Unique</span>}
-          </span>
         </div>
       ))}
-      {c.fields.length > MAX_FIELDS && <div className="entity-more">+{c.fields.length - MAX_FIELDS} more fields</div>}
-      <Handle type="source" position={Position.Right} />
+      {c.fields.length > MAX_FIELDS && <div className="entity-more">and {plural(c.fields.length - MAX_FIELDS, "more field")}</div>}
+      {c.fields.map((f, i) => f.ref && <Handle key={f.name} id={f.name} type="target" position={Position.Left} style={{ top: socketAt(i) }} />)}
     </div>
   );
 });
+/** A cable from a collection to the exact field that points at it. */
+const LinkEdge = memo(function LinkEdge({ sourceX, sourceY, targetX, targetY, data }) {
+  const [path, x, y] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition: Position.Right, targetPosition: Position.Left, curvature: 0.35 });
+  const points = [
+    { x: sourceX, y: sourceY },
+    { x: targetX, y: targetY }
+  ];
+  return (
+    <>
+      <Cable d={path} points={points} kind="database" state={data.state} index={data.order}>
+        {data.state === "on" && <Traffic d={path} points={points} />}
+      </Cable>
+      {data.state === "on" && (
+        <EdgeLabelRenderer>
+          <div className="route-label" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}>
+            {data.label}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+});
 const nodeTypes = { entity: EntityNode };
+const edgeTypes = { link: LinkEdge };
 
 function ErDiagram() {
   const { blueprint: bp, selection, select, focus, hover, setHover } = useWorkspace();
-  const { theme } = useTheme();
   const rf = useReactFlow();
   const pos = useMemo(() => layoutCollections(bp), [bp]);
   const active = hover || selection;
@@ -75,13 +99,13 @@ function ErDiagram() {
     () =>
       bp.collections
         .filter(c => pos[c.id])
-        .map(c => ({
+        .map((c, order) => ({
           id: c.id,
           type: "entity",
           position: { x: pos[c.id].x, y: pos[c.id].y },
           width: ENTITY_W,
           height: pos[c.id].h,
-          data: { c, state: c.id === active && related ? "selected" : related && !related.has(c.id) ? "dim" : "" }
+          data: { c, order, state: c.id === active && related ? "selected" : related && !related.has(c.id) ? "dim" : "" }
         })),
     [bp, pos, active, related]
   );
@@ -90,20 +114,14 @@ function ErDiagram() {
       bp.collections.flatMap(c =>
         c.fields
           .filter(f => f.ref && pos[f.ref] && f.ref !== c.id)
-          .map(f => {
-            const on = !related || (related.has(c.id) && related.has(f.ref) && (c.id === active || f.ref === active));
-            return {
-              id: `${c.id}.${f.name}`,
-              source: f.ref,
-              target: c.id,
-              label: f.name,
-              animated: Boolean(related && on),
-              style: { stroke: "var(--sheet-line)", strokeWidth: 1.4, opacity: on ? 1 : 0.15 },
-              labelStyle: { opacity: related && on ? 1 : 0 },
-              labelBgStyle: { opacity: related && on ? 1 : 0 },
-              markerEnd: { type: MarkerType.ArrowClosed, color: "var(--sheet-line)" }
-            };
-          })
+          .map((f, order) => ({
+            id: `${c.id}.${f.name}`,
+            type: "link",
+            source: f.ref,
+            target: c.id,
+            targetHandle: f.name,
+            data: { label: `${c.name}.${f.name}`, order, state: !related ? "" : c.id === active || f.ref === active ? "on" : "off" }
+          }))
       ),
     [bp, pos, related, active]
   );
@@ -115,15 +133,15 @@ function ErDiagram() {
   if (!bp.collections.length)
     return <EmptyState icon={<Database />} title="No collections" body="This blueprint does not model any data yet." />;
   return (
-    <div className="canvas-wrap sheet-surface">
+    <div className="canvas-wrap bench-ground">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         minZoom={0.15}
         maxZoom={2}
-        colorMode={theme}
         onNodeClick={(_, n) => select(n.id, { navigate: false, focus: false })}
         onPaneClick={() => select(null)}
         onNodeMouseEnter={(_, n) => setHover(n.id)}
@@ -133,8 +151,7 @@ function ErDiagram() {
         elementsSelectable={false}
         proOptions={{ hideAttribution: true }}
       >
-        <Background id="minor" variant={BackgroundVariant.Lines} gap={20} color="var(--sheet-grid)" />
-        <Background id="major" variant={BackgroundVariant.Lines} gap={100} color="var(--sheet-grid-major)" />
+        <Background gap={28} size={2.6} color="var(--bench-dot)" />
         <Controls position="bottom-right" showInteractive={false} />
       </ReactFlow>
       <div className="legend">
@@ -178,18 +195,18 @@ function CollectionsList() {
             className={cx("list-row", c.id === current.id && "active")}
             onClick={() => select(c.id, { focus: false, quiet: true })}
           >
-            <Database width={14} color="var(--k-database)" />
+            <Database aria-hidden />
             <span className="grow truncate">{c.name}</span>
-            <span className="faint mono" style={{ fontSize: 11 }}>
+            <span className="muted">
               {c.fields.length}
             </span>
           </button>
         ))}
       </div>
-      <div className="split-detail">
+      <div className="split-detail arrive" key={current.id}>
         <div className="ep-head">
           <h2>{current.name}</h2>
-                    {current.component && (
+          {current.component && (
             <>
               <span className="muted">Kept by</span>
               <Ref id={current.component} navigate />
@@ -212,10 +229,10 @@ function CollectionsList() {
               {current.fields.map(f => (
                 <tr key={f.name}>
                   <td className="mono">{f.name}</td>
-                  <td className="mono faint">{f.type}</td>
-                  <td>{f.required ? "yes" : <span className="faint">no</span>}</td>
+                  <td className="mono muted">{f.type}</td>
+                  <td>{f.required ? "yes" : <span className="muted">no</span>}</td>
                   <td>
-                    <span className="row" style={{ gap: 3, flexWrap: "wrap" }}>
+                    <span className="row wrap">
                       {f.primary && (
                         <Badge tone="warning" square>
                           <KeyRound />
@@ -241,11 +258,11 @@ function CollectionsList() {
         </div>
         {current.indexes.length > 0 && (
           <div>
-            <div className="section-title" style={{ marginBottom: 6 }}>
+            <div className="section-title">
               Combined indexes
             </div>
             {current.indexes.map((ix, i) => (
-              <div key={i} className="mono" style={{ fontSize: 12 }}>
+              <div key={i} className="mono index-line">
                 {`{ ${ix.fields.map(f => `${f}: 1`).join(", ")} }`}{" "}
                 {ix.unique && (
                   <Badge tone="violet" square>
@@ -260,11 +277,11 @@ function CollectionsList() {
           <div className="card">
             <div className="card-header">
               <div className="card-title">Used by these endpoints</div>
-              <span className="faint">{usedBy.length}</span>
+              <span className="muted">{usedBy.length}</span>
             </div>
             <div className="ov-list">
               {usedBy.length === 0 ? (
-                <div className="faint" style={{ padding: 12, fontSize: 12 }}>
+                <div className="muted card-pad">
                   No endpoint touches this collection.
                 </div>
               ) : (
@@ -280,19 +297,19 @@ function CollectionsList() {
           <div className="card">
             <div className="card-header">
               <div className="card-title">Linked from</div>
-              <span className="faint">{referencedBy.length}</span>
+              <span className="muted">{referencedBy.length}</span>
             </div>
             <div className="ov-list">
               {referencedBy.length === 0 ? (
-                <div className="faint" style={{ padding: 12, fontSize: 12 }}>
+                <div className="muted card-pad">
                   No other collection links here.
                 </div>
               ) : (
                 referencedBy.map(c => (
                   <button key={c.id} className="ov-list-row" onClick={() => select(c.id, { quiet: true })}>
-                    <Database width={13} color="var(--k-database)" />
+                    <Database aria-hidden />
                     <span className="grow truncate">{c.name}</span>
-                    <span className="faint mono">
+                    <span className="muted mono">
                       {c.fields
                         .filter(f => f.ref === current.id)
                         .map(f => f.name)
@@ -315,7 +332,7 @@ export default function SchemaExplorer() {
   const [view, setView] = useState(() => localStorage.getItem("im-schema-view") || "diagram");
   useEffect(() => localStorage.setItem("im-schema-view", view), [view]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+    <div className="fill">
       <div className="ws-subnav">
         <span className="muted">
           {plural(blueprint.collections.length, "collection")} with {blueprint.collections.reduce((n, c) => n + c.fields.length, 0)} fields

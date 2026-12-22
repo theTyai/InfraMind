@@ -27,6 +27,7 @@ import { useWorkspace } from "../WorkspaceContext";
 import { ITEM_LABEL } from "../Ref";
 import { Badge, Button, CodeBlock, ConfirmDialog, EmptyState, IconButton, Spinner } from "../../components/ui";
 import { CompilerBadge } from "../../components/common";
+import { Delta } from "../../components/Delta";
 import { Projects } from "../../lib/api";
 import { downloadText, downloadZip, fileSlug } from "../../lib/download";
 import { languageFor } from "../../lib/highlight";
@@ -93,8 +94,8 @@ function Exports() {
     n.children ? (
       <div key={n.path}>
         <button
-          className="ft-row"
-          style={{ paddingLeft: 6 + depth * 14 }}
+          className="ft-row folder"
+          style={{ "--depth": depth }}
           onClick={() =>
             setOpen(s => {
               const x = new Set(s);
@@ -104,9 +105,7 @@ function Exports() {
           }
           aria-expanded={open.has(n.path)}
         >
-          <ChevronRight
-            style={{ transform: open.has(n.path) ? "rotate(90deg)" : undefined, transition: "transform var(--t-fast)", width: 12 }}
-          />
+          <ChevronRight className="chev" aria-hidden />
           {open.has(n.path) ? <FolderOpen /> : <Folder />}
           <span className="truncate">{n.name}</span>
         </button>
@@ -116,7 +115,7 @@ function Exports() {
       <button
         key={n.path}
         className={cx("ft-row", current === n.path && "active")}
-        style={{ paddingLeft: 20 + depth * 14 }}
+        style={{ "--depth": depth }}
         onClick={() => setCurrent(n.path)}
       >
         {n.name.endsWith(".json") ? <FileJson /> : /\.(m?js|ts)$/.test(n.name) ? <FileCode2 /> : <FileText />}
@@ -127,8 +126,9 @@ function Exports() {
   return (
     <div className="build">
       <div className="file-tree">
-        <div className="row-between" style={{ padding: "4px 6px 8px" }}>
-          <span className="muted">{files.length} files</span>
+        <div className="file-tree-head">
+          <h2>{files.length} files</h2>
+          <p className="muted">Written from the blueprint, ready to use.</p>
           <Button
             variant="primary"
             icon={<Download />}
@@ -145,7 +145,7 @@ function Exports() {
         </div>
         {tree.map(n => renderNode(n, 0))}
       </div>
-      <div className="file-view">
+      <div className="file-view" key={file?.path}>
         {file && (
           <CodeBlock
             title={<span className="mono">{file.path}</span>}
@@ -229,7 +229,7 @@ function HistoryView() {
     );
   if (!revs)
     return (
-      <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
+      <div className="center-fill">
         <Spinner />
       </div>
     );
@@ -246,21 +246,16 @@ function HistoryView() {
           </div>
           <span className="muted">Tick two versions to compare them. Bringing one back never deletes the others.</span>
         </div>
-        <div className="timeline">
+        <div className="revs">
           {revs.map(r => {
             const isHead = r.version === w.headVersion;
             return (
-              <div key={r.id} className={cx("rev-item", isHead && "head")}>
-                <span
-                  className={cx(
-                    "tl-dot",
-                    r.source === "generate" ? "vio" : r.source === "restore" ? "acc" : r.source === "repair" ? "ok" : ""
-                  )}
-                />
-                <div style={{ minWidth: 0 }}>
+              <div key={r.id} className={cx("rev-item", isHead && "head", cmp.includes(r.version) && "picked")}>
+                <i className="rev-plug" aria-hidden />
+                <div className="rev-words">
                   <div className="row">
                     <strong>Version {r.version}</strong>
-                                        {isHead && <Badge tone="accent">Current</Badge>}
+                    {isHead && <Badge tone="accent">Current</Badge>}
                   </div>
                   <div className="truncate" title={r.summary}>
                     {r.summary}
@@ -269,7 +264,7 @@ function HistoryView() {
                     {timeAgo(r.createdAt)}
                     {r.author ? ` by ${r.author}` : ""}
                   </div>
-                  <div className="row wrap" style={{ marginTop: 8 }}>
+                  <div className="row wrap">
                     <CompilerBadge summary={r.compiler} compact />
                     {!isHead && (
                       <>
@@ -287,7 +282,7 @@ function HistoryView() {
                   type="checkbox"
                   aria-label={`Compare version ${r.version}`}
                   checked={cmp.includes(r.version)}
-                                    onChange={() => setCmp(c => (c.includes(r.version) ? c.filter(x => x !== r.version) : [...c, r.version].slice(-2)))}
+                  onChange={() => setCmp(c => (c.includes(r.version) ? c.filter(x => x !== r.version) : [...c, r.version].slice(-2)))}
                 />
               </div>
             );
@@ -305,34 +300,28 @@ function HistoryView() {
           <>
             <div className="ws-page-head">
               <div>
-                <h2>
+                <h2 className="display">
                   From version {diff.a} to version {diff.b}
                 </h2>
                 <p>{summariseDiff(diff.d.summary)}</p>
               </div>
             </div>
-            {diff.d.summary.total === 0 && <p className="faint">These versions have identical content.</p>}
+            {diff.d.summary.total === 0 && <p className="muted">These versions have identical content.</p>}
             {["added", "modified", "removed"].map(
               kind =>
                 diff.d[kind].length > 0 && (
-                  <div key={kind} className="stack" style={{ gap: 6 }}>
+                  <div key={kind} className="stack">
                     <div className="section-title">
                       {kind === "modified" ? "Edited" : kind === "added" ? "Added" : "Removed"}: {diff.d[kind].length}
                     </div>
                     {diff.d[kind].map(e => (
                       <div key={e.id} className={cx("diff-entry", kind)}>
                         <div className="diff-entry-head">
-                                                    <strong className="truncate">{e.name}</strong>
+                          <strong className="truncate">{e.name}</strong>
                           <span className="muted">{ITEM_LABEL[e.collection]?.one}</span>
                         </div>
                         {e.changes?.map(c => (
-                          <div key={c.field} className="diff-field">
-                            <span className="faint">{c.field}</span>
-                            <div>
-                              <div className="diff-before">{JSON.stringify(c.before)?.slice(0, 240)}</div>
-                              <div className="diff-after">{JSON.stringify(c.after)?.slice(0, 240)}</div>
-                            </div>
-                          </div>
+                          <Delta key={c.field} field={c.field} before={c.before} after={c.after} />
                         ))}
                       </div>
                     ))}
@@ -345,13 +334,7 @@ function HistoryView() {
                   <strong>Project summary</strong>
                 </div>
                 {diff.d.project.map(c => (
-                  <div key={c.field} className="diff-field">
-                    <span className="faint">{c.field}</span>
-                    <div>
-                      <div className="diff-before">{JSON.stringify(c.before)}</div>
-                      <div className="diff-after">{JSON.stringify(c.after)}</div>
-                    </div>
-                  </div>
+                  <Delta key={c.field} field={c.field} before={c.before} after={c.after} />
                 ))}
               </div>
             )}
