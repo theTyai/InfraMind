@@ -1,164 +1,195 @@
-/* InfraMind design tokens.
-   The interface is drafting paper: cool, quiet, ink on white.
-   The blueprint itself is a cyanotype sheet: white line on Prussian blue.
-   Yellow pencil marks what you selected; red pencil marks what is affected. */
+/* InfraMind design tokens: the patch bench.
+   A system is a set of modules on a workbench, joined by patch cables.
+   The bench is cool mineral grey. Modules are graphite. Colour belongs to the
+   cables and to whatever is live, so a colour always means something. */
 :root,
 [data-theme="light"] {
-  --bg: #eef2f7;
-  --bg-2: #f7f9fc;
-  --surface: #ffffff;
-  --surface-2: #e8eef6;
-  --sidebar: #e3eaf3;
-  --overlay: rgba(9, 24, 54, 0.45);
+  --bg: #dee2db;
+  --bg-2: #e8ebe5;
+  --surface: #f4f6f1;
+  --surface-2: #d3d8cf;
+  --rail: #232826;
+  --rail-text: #b9c2bc;
+  --overlay: rgba(27, 31, 29, 0.5);
 
-  --border: #c5d0df;
-  --border-subtle: #dbe3ed;
-  --border-strong: #92a4bc;
+  --border: rgba(27, 31, 29, 0.18);
+  --border-subtle: rgba(27, 31, 29, 0.1);
+  --border-strong: rgba(27, 31, 29, 0.42);
 
-  --text: #0c1a33;
-  --text-2: #3c4d68;
-  --text-3: #586880;
-  --text-inverse: #ffffff;
+  --text: #1b1f1d;
+  --text-2: #434a46;
+  --text-3: #575f5a;
 
-  --accent: #1747b0;
-  --accent-hover: #0f3689;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(23, 71, 176, 0.09);
-  --accent-ring: rgba(23, 71, 176, 0.32);
-  --violet: #5b3fc4;
-  --violet-soft: rgba(91, 63, 196, 0.09);
+  --accent: #a80f56;
+  --accent-hover: #7d0a40;
+  --accent-soft: rgba(255, 95, 162, 0.17);
+  --accent-ring: rgba(255, 95, 162, 0.5);
 
-  --success: #14714a;
-  --success-soft: rgba(20, 113, 74, 0.1);
-  --warning: #8a5300;
-  --warning-soft: rgba(224, 150, 20, 0.17);
-  --error: #c02b34;
-  --error-soft: rgba(192, 43, 52, 0.09);
-  --info: #1a62ad;
-  --info-soft: rgba(26, 98, 173, 0.1);
+  --success: #0b6648;
+  --success-soft: rgba(18, 150, 106, 0.16);
+  --warning: #7c4f00;
+  --warning-soft: rgba(245, 168, 0, 0.24);
+  --error: #b0251d;
+  --error-soft: rgba(208, 48, 36, 0.13);
+  --info: #2a42c4;
+  --info-soft: rgba(61, 91, 240, 0.13);
+  --violet: #5a35b5;
+  --violet-soft: rgba(120, 84, 230, 0.13);
 
-  --shadow-sm: 0 1px 2px rgba(12, 32, 70, 0.08);
-  --shadow-md: 0 8px 20px -8px rgba(12, 32, 70, 0.22);
-  --shadow-lg: 0 24px 56px -14px rgba(12, 32, 70, 0.32);
-  --grid-dot: rgba(12, 26, 51, 0.08);
+  --shadow-sm: 0 2px 0 rgba(27, 31, 29, 0.12);
+  --shadow-md: 0 3px 0 rgba(27, 31, 29, 0.1), 0 14px 26px -14px rgba(27, 31, 29, 0.4);
+  --shadow-lg: 0 4px 0 rgba(27, 31, 29, 0.12), 0 34px 60px -24px rgba(27, 31, 29, 0.55);
+  --key-edge: rgba(27, 31, 29, 0.24);
 
-  /* the blueprint sheet */
-  --sheet: #123f94;
-  --sheet-part: #1a4ba6;
-  --sheet-line: #cfe0ff;
-  --sheet-text: #ffffff;
-  --sheet-text-2: #bcd2fb;
-  --sheet-grid: rgba(207, 224, 255, 0.09);
-  --sheet-grid-major: rgba(207, 224, 255, 0.16);
+  /* the bench and what stands on it */
+  --bench: #d5dad1;
+  --bench-dot: rgba(27, 31, 29, 0.15);
+  --module: #272d2a;
+  --module-edge: #111413;
+  --module-text: #f4f6f1;
+  --module-text-2: #aab3ad;
+  --module-out: #f4f6f1;
+  --cable-shade: rgba(27, 31, 29, 0.2);
+
+  /* cables */
+  --c-request: #ec3f86;
+  --c-data: #3a58ee;
+  --c-event: #c98700;
+  --c-auth: #0d8374;
+  --c-flow: #6b5a94;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #0b162b;
-  --bg-2: #0f1d37;
-  --surface: #142443;
-  --surface-2: #1c3059;
-  --sidebar: #091224;
-  --overlay: rgba(3, 8, 20, 0.7);
-  --border: #2c4270;
-  --border-subtle: #203459;
-  --border-strong: #4a659b;
-  --text: #edf3ff;
-  --text-2: #b4c4e2;
-  --text-3: #8b9fc4;
-  --text-inverse: #0b162b;
-  --accent: #9dbdff;
-  --accent-hover: #bdd2ff;
-  --on-accent: #0b1f4a;
-  --accent-soft: rgba(157, 189, 255, 0.14);
-  --accent-ring: rgba(157, 189, 255, 0.4);
-  --violet: #c0aeff;
-  --violet-soft: rgba(192, 174, 255, 0.14);
-  --success: #6fd6a6;
-  --success-soft: rgba(111, 214, 166, 0.14);
-  --warning: #ffc961;
-  --warning-soft: rgba(255, 201, 97, 0.14);
-  --error: #ff9a9a;
-  --error-soft: rgba(255, 154, 154, 0.14);
-  --info: #8cc4ff;
-  --info-soft: rgba(140, 196, 255, 0.14);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 20px -8px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 24px 56px -14px rgba(0, 0, 0, 0.65);
-  --grid-dot: rgba(180, 196, 226, 0.1);
-  --sheet: #10367f;
-  --sheet-part: #174493;
+  --bg: #171b19;
+  --bg-2: #1d2220;
+  --surface: #242a27;
+  --surface-2: #313936;
+  --rail: #0f1211;
+  --rail-text: #a3ada7;
+  --overlay: rgba(6, 8, 7, 0.72);
+  --border: rgba(237, 240, 234, 0.16);
+  --border-subtle: rgba(237, 240, 234, 0.09);
+  --border-strong: rgba(237, 240, 234, 0.36);
+  --text: #edf0ea;
+  --text-2: #bac3bd;
+  --text-3: #97a19b;
+  --accent: #ff94c3;
+  --accent-hover: #ffbad8;
+  --accent-soft: rgba(255, 95, 162, 0.17);
+  --accent-ring: rgba(255, 95, 162, 0.5);
+  --success: #6fdcb0;
+  --success-soft: rgba(80, 210, 155, 0.15);
+  --warning: #ffc64f;
+  --warning-soft: rgba(255, 190, 60, 0.15);
+  --error: #ff9c8f;
+  --error-soft: rgba(255, 110, 95, 0.16);
+  --info: #a9b9ff;
+  --info-soft: rgba(130, 155, 255, 0.16);
+  --violet: #cdb8ff;
+  --violet-soft: rgba(180, 150, 255, 0.16);
+  --shadow-sm: 0 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 3px 0 rgba(0, 0, 0, 0.35), 0 14px 26px -14px rgba(0, 0, 0, 0.8);
+  --shadow-lg: 0 4px 0 rgba(0, 0, 0, 0.4), 0 34px 60px -24px #000;
+  --key-edge: rgba(0, 0, 0, 0.5);
+  --bench: #1c211f;
+  --bench-dot: rgba(237, 240, 234, 0.12);
+  --module: #39423e;
+  --module-edge: #0c0f0e;
+  --module-text-2: #b9c2bc;
+  --module-out: #262d2a;
+  --cable-shade: rgba(0, 0, 0, 0.45);
+  --c-request: #ff6fab;
+  --c-data: #8198ff;
+  --c-event: #f5b62e;
+  --c-auth: #35c4b0;
+  --c-flow: #b3a3dd;
   color-scheme: dark;
 }
 
+/* Dark instruments on the bench. Set on the page only, so a dark section on a light page keeps its own. */
+:root { --panel: #1b1f1d; }
+:root[data-theme="dark"] { --panel: #0c0f0e; }
+
+/* the same in both themes */
 :root {
-  --pencil: #ffd34d;
-  --pencil-ink: #2b2000;
-  --redline: #ff9b8f;
-  --sheet-data: #8ce6c8;
+  --ink: #1b1f1d;
+  --paper: #f4f6f1;
+  --signal: #ff5fa2;
+  --signal-deep: #d93a7e;
+  --on-signal: #1b1f1d;
+  --amber: #ffb51f;
+  --alarm: #f2452e;
+  --good: #35c48f;
+  --lilac: #aab8ff;
+
+  /* what is printed on each module's face */
+  --f-frontend: #f4f6f1;
+  --f-gateway: #c3ccc0;
+  --f-loadbalancer: #c3ccc0;
+  --f-auth: #7fd3c6;
+  --f-backend: #ff8dbd;
+  --f-worker: #f0b34a;
+  --f-queue: #ffd97d;
+  --f-database: #a7b6ff;
+  --f-cache: #bfcaff;
+  --f-storage: #a7b6ff;
+  --f-external: #dfe3dc;
 
   /* HTTP methods */
-  --m-get: var(--success);
+  --m-get: var(--info);
   --m-post: var(--accent);
   --m-put: var(--warning);
   --m-patch: var(--violet);
   --m-delete: var(--error);
-
-  /* Part kinds are told apart by icon and label, not by a rainbow. */
-  --k-frontend: var(--accent);
-  --k-backend: var(--accent);
-  --k-gateway: var(--accent);
-  --k-auth: var(--accent);
-  --k-database: var(--success);
-  --k-cache: var(--success);
-  --k-queue: var(--accent);
-  --k-worker: var(--accent);
-  --k-storage: var(--success);
-  --k-external: var(--text-3);
-  --k-loadbalancer: var(--accent);
 }
 
 :root {
-  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Special Gothic Expanded One", "Arial Black", "Helvetica Neue", sans-serif;
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* type scale */
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-base: 14px;
-  --fs-md: 15px;
-  --fs-lg: 17px;
-  --fs-xl: 24px;
-  --fs-2xl: 30px;
-  --fs-3xl: 40px;
-  --fs-hero: clamp(38px, 5.4vw, 72px);
+  --fs-xs: 12.5px;
+  --fs-sm: 13.5px;
+  --fs-base: 15px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 23px;
+  --fs-2xl: 32px;
+  --fs-3xl: clamp(32px, 4.2vw, 58px);
+  --fs-hero: clamp(40px, 7.4vw, 116px);
 
-  /* 8px spacing system */
+  /* spacing */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
   --s-5: 24px;
-  --s-6: 32px;
-  --s-7: 48px;
-  --s-8: 64px;
+  --s-6: 36px;
+  --s-7: 56px;
+  --s-8: 88px;
+  --section: clamp(72px, 10vw, 150px);
 
-  --r-sm: 3px;
-  --r-md: 5px;
-  --r-lg: 6px;
-  --r-xl: 8px;
+  /* radii: a face sits inside a module, a module stands on a panel */
+  --r-sm: 5px;
+  --r-md: 9px;
+  --r-lg: 13px;
+  --r-xl: 20px;
 
-  --t-fast: 140ms;
-  --t-panel: 220ms;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* motion */
+  --t-fast: 130ms;
+  --t-panel: 280ms;
+  --t-slow: 620ms;
+  --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
+  --ease-plug: cubic-bezier(0.3, 1.55, 0.5, 1);
 
-  --topbar-h: 56px;
-  --sidebar-w: 232px;
-  --rail-w: 52px;
-  --statusbar-h: 26px;
+  --topbar-h: 64px;
+  --sidebar-w: 244px;
+  --rail-w: 92px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --t-fast: 0ms; --t-panel: 0ms; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  :root { --t-fast: 0ms; --t-panel: 0ms; --t-slow: 0ms; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }

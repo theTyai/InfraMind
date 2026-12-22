@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { Auth } from "../lib/api";
+import { AnimatePresence, m, SPRING } from "../components/Motion";
 
 const ThemeCtx = createContext(null);
 
@@ -36,10 +37,20 @@ export function ToastProvider({ children }) {
     <ToastCtx.Provider value={useMemo(() => ({ toast }), [toast])}>
       {children}
       <div className="toasts" role="region" aria-label="Notifications" aria-live="polite">
+        <AnimatePresence>
         {items.map(t => {
           const I = Icon[t.kind];
           return (
-            <div key={t.id} className={`toast toast-${t.kind}`} role={t.kind === "error" ? "alert" : "status"}>
+            <m.div
+              key={t.id}
+              layout="position"
+              className={`toast toast-${t.kind}`}
+              role={t.kind === "error" ? "alert" : "status"}
+              initial={{ opacity: 0, x: 60 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 40, transition: { duration: 0.16 } }}
+              transition={SPRING.plug}
+            >
               <I />
               <div className="grow">
                 <div className="toast-title">{t.title}</div>
@@ -48,9 +59,10 @@ export function ToastProvider({ children }) {
               <button className="icon-btn icon-btn-sm" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
                 <X />
               </button>
-            </div>
+            </m.div>
           );
         })}
+        </AnimatePresence>
       </div>
     </ToastCtx.Provider>
   );

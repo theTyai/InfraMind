@@ -19,6 +19,7 @@ import { fuzzyFilter } from "../lib/fuzzy";
 import { useAuth, useTheme } from "../context/AppContext";
 import { Projects } from "../lib/api";
 import { cx } from "../lib/format";
+import { Over } from "./Motion";
 
 const PaletteCtx = createContext(null);
 export const useCommandPalette = () => useContext(PaletteCtx);
@@ -55,7 +56,12 @@ export function CommandPaletteProvider({ children }) {
   return (
     <PaletteCtx.Provider value={value}>
       {children}
-      {isOpen && <Palette contextual={Object.values(sets).flat()} onClose={() => setOpen(false)} />}
+      {createPortal(
+        <Over open={isOpen} onClose={() => setOpen(false)} place="palette-place">
+          <Palette contextual={Object.values(sets).flat()} onClose={() => setOpen(false)} />
+        </Over>,
+        document.body
+      )}
     </PaletteCtx.Provider>
   );
 }
@@ -146,9 +152,7 @@ function Palette({ contextual, onClose }) {
   };
 
   let lastGroup = "";
-  return createPortal(
-    <>
-      <div className="overlay" onClick={onClose} />
+  return (
       <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
         <div className="palette-input">
           <Search />
@@ -206,7 +210,5 @@ function Palette({ contextual, onClose }) {
           </span>
         </div>
       </div>
-    </>,
-    document.body
   );
 }

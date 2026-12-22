@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { cx } from "../../lib/format";
 import { copyText } from "../../lib/download";
 import { highlight } from "../../lib/highlight";
+import { Mark, Marks, Over } from "../Motion";
 
 export const Button = forwardRef(function Button(
   { variant = "default", size = "md", loading, icon, block, className, children, disabled, type = "button", ...rest },
@@ -196,6 +197,7 @@ export function Tabs({ tabs, value, onChange, className, label }) {
     onChange(tabs[next].id);
   };
   return (
+    <Marks>
     <div className={cx("tabs", className)} role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
         <button
@@ -212,22 +214,27 @@ export function Tabs({ tabs, value, onChange, className, label }) {
           {t.icon}
           {t.label}
           {t.count !== undefined && <span className="count">{t.count}</span>}
+          {value === t.id && <Mark className="tab-mark" />}
         </button>
       ))}
     </div>
+    </Marks>
   );
 }
 
 export function Segmented({ options, value, onChange, label }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map(o => (
-        <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}>
-          {o.icon}
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Marks>
+      <div className="segmented" role="group" aria-label={label}>
+        {options.map(o => (
+          <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}>
+            {value === o.id && <Mark className="seg-mark" />}
+            {o.icon}
+            {o.label && <span>{o.label}</span>}
+          </button>
+        ))}
+      </div>
+    </Marks>
   );
 }
 
@@ -279,20 +286,18 @@ function useFocusTrap(open) {
 export function Dialog({ open, onClose, title, children, footer, width }) {
   useEscape(onClose, open);
   const ref = useFocusTrap(open);
-  if (!open) return null;
   return createPortal(
-    <>
-      <div className="overlay" onClick={onClose} />
+    <Over open={open} onClose={onClose} place="dialog-place">
       <div
         ref={ref}
         className="dialog"
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
-        style={width ? { width: `min(${width}px, calc(100vw - 32px))` } : undefined}
+        style={width ? { width: `min(${width}px, 100%)` } : undefined}
       >
         <div className="dialog-header row-between">
-          <div className="dialog-title">{title}</div>
+          <h2 className="dialog-title">{title}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>
             <X />
           </button>
@@ -300,7 +305,7 @@ export function Dialog({ open, onClose, title, children, footer, width }) {
         {children && <div className="dialog-body">{children}</div>}
         {footer && <div className="dialog-footer">{footer}</div>}
       </div>
-    </>,
+    </Over>,
     document.body
   );
 }
@@ -324,32 +329,6 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLa
     >
       {body}
     </Dialog>
-  );
-}
-
-export function Drawer({ open, onClose, title, children, footer }) {
-  useEscape(onClose, open);
-  const ref = useFocusTrap(open);
-  if (!open) return null;
-  return createPortal(
-    <>
-      <div className="overlay" onClick={onClose} />
-      <div ref={ref} className="drawer" role="dialog" aria-modal="true">
-        <div className="card-header">
-          <div className="card-title">{title}</div>
-          <button className="icon-btn" aria-label="Close" onClick={onClose}>
-            <X />
-          </button>
-        </div>
-        <div style={{ flex: 1, overflow: "auto", padding: 16 }}>{children}</div>
-        {footer && (
-          <div className="dialog-footer" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-            {footer}
-          </div>
-        )}
-      </div>
-    </>,
-    document.body
   );
 }
 
@@ -448,7 +427,15 @@ export function useContextMenu() {
 export function EmptyState({ icon, title, body, action }) {
   return (
     <div className="empty">
-      {icon && <div className="empty-icon">{icon}</div>}
+      {icon && (
+        <div className="empty-socket" aria-hidden>
+          <svg className="wire" viewBox="0 0 132 74">
+            <path d="M14 12C14 46 26 58 40 60" />
+            <circle className="plug-ring" cx="42" cy="60" r="7" />
+          </svg>
+          <div className="empty-icon">{icon}</div>
+        </div>
+      )}
       <div className="empty-title">{title}</div>
       {body && <div className="empty-body">{body}</div>}
       {action}
@@ -522,26 +509,34 @@ export function Breadcrumbs({ items }) {
 
 // ── Meters ──────────────────────────────────────────────────────────────────
 export function Meter({ value, tone, label }) {
-  const color = tone ? `var(--${tone})` : undefined;
   return (
     <div className="meter" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-      <span style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: color }} />
+      <span style={{ width: `${Math.max(0, Math.min(100, value))}%`, "--tone": tone && `var(--${tone})` }} />
     </div>
   );
 }
 
-export function HealthRing({ value, size = 44, status, text }) {
-  const color =
-    status === "failed"
-      ? "var(--error)"
-      : status === "warnings"
-        ? "var(--warning)"
-        : status === "verified"
-          ? "var(--success)"
-          : "var(--text-3)";
+const point = (deg, r) => [80 + r * Math.sin((deg * Math.PI) / 180), 82 - r * Math.cos((deg * Math.PI) / 180)].map(n => n.toFixed(1)).join(" ");
+const arc = (from, to, r) => `M${point(from, r)} A${r} ${r} 0 0 1 ${point(to, r)}`;
+const SWEEP = 62; // degrees either side of straight up
+
+/** The share of checks that pass, as a needle on a dial. */
+export function Dial({ value, width = 190, label }) {
+  const angle = -SWEEP + (Math.max(0, Math.min(100, value)) / 100) * SWEEP * 2;
   return (
-    <div className="ring" style={{ "--val": value, "--size": `${size}px`, "--ring-color": color }} role="img" aria-label={`${value}% of checks pass`}>
-      <span>{text ?? `${value}%`}</span>
+    <div className="dial" style={{ width }} role="img" aria-label={label || `${value}% of checks pass`}>
+      <svg viewBox="4 6 152 86">
+        <path className="arc" d={arc(-SWEEP, 12, 66)} stroke="var(--alarm)" />
+        <path className="arc" d={arc(14, 44, 66)} stroke="var(--amber)" />
+        <path className="arc" d={arc(46, SWEEP, 66)} stroke="var(--good)" />
+        {Array.from({ length: 11 }, (_, i) => -SWEEP + (i * SWEEP * 2) / 10).map(a => (
+          <path key={a} className="tick" d={`M${point(a, 57)}L${point(a, 51)}`} />
+        ))}
+        <g className="needle" style={{ transform: `rotate(${angle}deg)`, transformOrigin: "80px 82px" }}>
+          <path d="M80 82V24" />
+        </g>
+        <circle className="hub" cx="80" cy="82" r="7" />
+      </svg>
     </div>
   );
 }

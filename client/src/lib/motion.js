@@ -88,3 +88,47 @@ export function usePlayer(count, { auto = false, loop = false, active = true } =
 
   return { index, run, playing, frozen: frozen || !active, resting, reduced, count, go, toggle, restart, arrive };
 }
+
+/** Follows a media query. */
+export function useMedia(query) {
+  const [matches, setMatches] = useState(() => Boolean(typeof window !== "undefined" && window.matchMedia?.(query)?.matches));
+  useEffect(() => {
+    const list = window.matchMedia?.(query);
+    if (!list?.addEventListener) return;
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener("change", update);
+    return () => list.removeEventListener("change", update);
+  }, [query]);
+  return matches;
+}
+
+/** How far the page has been scrolled through a tall section, from 0 to 1. The page itself scrolls as usual. */
+export function useScrollThrough() {
+  const ref = useRef(null);
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const box = ref.current?.getBoundingClientRect();
+      if (!box) return;
+      const room = box.height - window.innerHeight;
+      const next = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : 1;
+      // Whole percents are enough, and save drawing again for every pixel.
+      setProgress(Math.round(next * 100) / 100);
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+  return [ref, progress];
+}
