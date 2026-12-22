@@ -11,8 +11,11 @@
  */
 import { buildGraph, findCycles } from "./graph.js";
 import { analyzeWorkflow, runScenario } from "./workflow.js";
+import { reachableFrom, typeMismatches, unmatchedRequestFields } from "./contracts.js";
+import { findSecrets } from "./secrets.js";
+import { coverage } from "./coverage.js";
 
-export const COMPILER_VERSION = "2.0.0";
+export const COMPILER_VERSION = "2.1.0";
 
 export const SUITES = [
   { id: "graph", name: "Graph Integrity", description: "IDs are unique, every reference resolves, and the topology is connected." },
@@ -112,6 +115,32 @@ export const RULES = [
           f.push(finding(this, col.id, `Collection ${col.name} is assigned to ${host.name}, which is a ${host.kind}, not a data store.`, "Assign it to a database, cache or storage component."));
         }
       }
+      return result(f);
+    }
+  },
+  {
+    id: "GRAPH-006", suite: "graph", severity: "warning", title: "API parts can reach the data they use",
+    run({ bp, graph }) {
+      const cols = new Map((bp.collections || []).map(c => [c.id, c]));
+      const uses = (bp.endpoints || []).flatMap(e => (e.component && graph.index.has(e.component) ? (e.collections || []) : [])
+        .map(id => ({ part: e.component, store: cols.get(id)?.component, col: cols.get(id) }))
+        .filter(u => u.store && graph.index.has(u.store) && u.store !== u.part));
+      if (!uses.length || !(bp.connections || []).length) return ne();
+      const missing = new Map();
+      for (const u of uses) {
+        if (reachableFrom(bp, u.part).has(u.store)) continue;
+        const key = `${u.part}>${u.store}`;
+        if (!missing.has(key)) missing.set(key, { ...u, names: new Set() });
+        missing.get(key).names.add(u.col.name);
+      }
+      const taken = new Set((bp.connections || []).map(c => c.id));
+      const f = [...missing.values()].map(u => {
+        const part = graph.index.get(u.part).name, store = graph.index.get(u.store).name;
+        let n = taken.size + 1;
+        while (taken.has(`CON-${n}`)) n += 1;
+        return finding(this, u.part, `${part} uses ${[...u.names].join(", ")}, but nothing connects it to ${store}, where that is stored.`, "Connect the two parts, or move the API requests to a part that has access.",
+          repair(`Connect ${part} to ${store}`, [{ op: "add", collection: "connections", value: { id: `CON-${n}`, from: u.part, to: u.store, kind: "database", label: "reads and writes" } }]), u.store);
+      });
       return result(f);
     }
   },
@@ -255,6 +284,27 @@ export const RULES = [
             repair(`Add ${e.method === "POST" ? 201 : e.method === "DELETE" ? 204 : 200} response`, [{ op: "update", collection: "endpoints", id: e.id, changes: { responses: [...(e.responses || []), { status: e.method === "POST" ? 201 : e.method === "DELETE" ? 204 : 200, description: "Success", body: null }] } }]), "2xx"));
         }
       }
+      return result(f);
+    }
+  },
+  {
+    id: "API-006", suite: "api", severity: "warning", title: "Contracts match the data model",
+    run({ bp }) {
+      const eps = (bp.endpoints || []).filter(e => (e.collections || []).length);
+      if (!eps.length) return ne();
+      const f = eps.flatMap(e => typeMismatches(bp, e).map(m => finding(this, e.id,
+        `${e.method} ${e.path} has "${m.key}" as ${m.actual} in the ${m.where}, but ${m.collection.name}.${m.field.name} is stored as ${m.field.type}.`,
+        "Use the same type in the contract and in the collection.", null, `${m.where}.${m.key}`)));
+      return result(f);
+    }
+  },
+  {
+    id: "API-007", suite: "api", severity: "info", title: "Request fields are stored somewhere",
+    run({ bp }) {
+      const eps = (bp.endpoints || []).filter(e => (e.collections || []).length && e.requestBody);
+      if (!eps.length) return ne();
+      const f = eps.map(e => [e, unmatchedRequestFields(bp, e)]).filter(([, keys]) => keys.length).map(([e, keys]) => finding(this, e.id,
+        `${e.method} ${e.path} accepts ${keys.join(", ")}, which none of its collections store under that name.`, "Add the missing fields, or check that the request only uses them in passing."));
       return result(f);
     }
   },
@@ -492,6 +542,17 @@ export const RULES = [
         repair(`Remove direct link ${c.from} → ${c.to}`, [{ op: "remove", collection: "connections", id: c.id }])));
       return result(f);
     }
+  },
+  {
+    id: "SEC-008", suite: "sec", severity: "error", title: "No real credentials in the blueprint",
+    run({ bp, graph }) {
+      if (!graph.index.size) return ne();
+      const f = [...graph.index.values()].map(n => [n.id, n.name, findSecrets(n.artifact)]).filter(([, , found]) => found.length)
+        .map(([id, , found]) => finding(this, id, `${id} contains what looks like a real ${found.join(" and ")}.`, "Remove it here and replace it wherever it is in use, because it has been shared. Generated files leave it out."));
+      const brief = findSecrets(bp.project);
+      if (brief.length) f.push(finding(this, null, `The project summary contains what looks like a real ${brief.join(" and ")}.`, "Remove it here and replace it wherever it is in use. Generated files leave it out."));
+      return result(f);
+    }
   }
 ];
 
@@ -577,6 +638,7 @@ export function compile(bp) {
     compilerVersion: COMPILER_VERSION,
     status: evaluated.length === 0 ? "not_evaluated" : errors > 0 ? "failed" : warnings > 0 ? "warnings" : "verified",
     health,
+    coverage: coverage(bp),
     counts: { rules: rules.length, evaluated: evaluated.length, passed, errors, warnings, infos },
     suites,
     rules,
@@ -595,6 +657,7 @@ export function summarize(report) {
     passed: report.counts.passed,
     evaluated: report.counts.evaluated,
     rules: report.counts.rules,
+    coverage: report.coverage.percent,
     compilerVersion: report.compilerVersion
   };
 }

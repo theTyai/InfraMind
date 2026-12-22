@@ -9,3 +9,7 @@ export * from "./exporters.js";
 export * from "./mock.js";
 export * from "./stats.js";
 export * from "./hash.js";
+export * from "./contracts.js";
+export * from "./secrets.js";
+export * from "./coverage.js";
+export * from "./breaking.js";

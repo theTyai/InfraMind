@@ -73,7 +73,7 @@ describe("compiler", () => {
 
   test("summarize produces a compact record", () => {
     const s = summarize(compile(commerce()));
-    assert.deepEqual(Object.keys(s).sort(), ["compilerVersion", "errors", "evaluated", "health", "passed", "rules", "status", "warnings"]);
+    assert.deepEqual(Object.keys(s).sort(), ["compilerVersion", "coverage", "errors", "evaluated", "health", "passed", "rules", "status", "warnings"]);
   });
 });
 

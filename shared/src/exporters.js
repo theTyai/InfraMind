@@ -4,6 +4,8 @@
  * blueprint always produces byte-identical output.
  */
 
+import { redactSecrets } from "./secrets.js";
+
 // ─── helpers ────────────────────────────────────────────────────────────────
 const pascal = (s) => String(s || "").replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ? c.toUpperCase() : "")).replace(/^./, c => c.toUpperCase()) || "Model";
 const camel = (s) => pascal(s).replace(/^./, c => c.toLowerCase());
@@ -34,16 +36,31 @@ function jsonSchemaFor(value, depth = 0) {
   return { type: "object", properties: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, jsonSchemaFor(v, depth + 1)])) };
 }
 
+/** Splits "Array<ObjectId>" or "String[]" into its element type, so names inside a type never decide it. */
+function typeParts(type) {
+  const t = String(type || "String").trim();
+  const inner = /^(?:array|list)\s*<([\s\S]*)>$/i.exec(t)?.[1] ?? /^([\s\S]*)\[\]$/.exec(t)?.[1] ?? /^\[([\s\S]*)\]$/.exec(t)?.[1];
+  const isArray = inner !== undefined || /^(array|list)$/i.test(t);
+  const element = (inner ?? (isArray ? "Mixed" : t)).trim();
+  const lower = element.toLowerCase();
+  const kind = /^\{|^(map|object|mixed|json|record)\b/.test(lower) ? "object"
+    : element.includes("|") || /^enum/.test(lower) ? "string"
+    : /^(objectid|ref)\b/.test(lower) ? "id"
+    : /^(iso ?)?(date|time)/.test(lower) ? "date"
+    : /^(int|integer|long)\b/.test(lower) ? "integer"
+    : /^(number|decimal|float|double|money|price)/.test(lower) ? "number"
+    : /^bool/.test(lower) ? "boolean"
+    : /^(buffer|binary)/.test(lower) ? "buffer" : "string";
+  return { isArray, element, kind };
+}
+
 function fieldToJsonSchema(field) {
-  const t = String(field.type || "").toLowerCase();
-  if (/objectid|ref/.test(t)) return { type: "string", pattern: "^[a-f0-9]{24}$", description: field.description || undefined };
-  if (/date|time/.test(t)) return { type: "string", format: "date-time" };
-  if (/int/.test(t)) return { type: "integer" };
-  if (/number|decimal|float|double|money|price/.test(t)) return { type: "number" };
-  if (/bool/.test(t)) return { type: "boolean" };
-  if (/\[\]|array|list/.test(t)) return { type: "array", items: {} };
-  if (/map|object|mixed|json/.test(t)) return { type: "object" };
-  return { type: "string" };
+  const { isArray, kind } = typeParts(field.type);
+  const one = {
+    id: { type: "string", pattern: "^[a-f0-9]{24}$" }, date: { type: "string", format: "date-time" }, integer: { type: "integer" },
+    number: { type: "number" }, boolean: { type: "boolean" }, object: { type: "object" }
+  }[kind] || { type: "string" };
+  return { ...(isArray ? { type: "array", items: one } : one), description: field.description || undefined };
 }
 
 // ─── OpenAPI 3.1 ────────────────────────────────────────────────────────────
@@ -103,17 +120,9 @@ export function toOpenApi(bp) {
 
 // ─── Mongoose ───────────────────────────────────────────────────────────────
 function mongooseType(field, bp) {
-  const t = String(field.type || "String");
-  const lower = t.toLowerCase();
-  const isArray = /\[\]$|^array|^list/.test(lower);
-  let base;
-  if (field.ref || /objectid/.test(lower)) base = "Schema.Types.ObjectId";
-  else if (/date|time/.test(lower)) base = "Date";
-  else if (/int|number|decimal|float|double|money|price/.test(lower)) base = "Number";
-  else if (/bool/.test(lower)) base = "Boolean";
-  else if (/map|object|mixed|json/.test(lower)) base = "Schema.Types.Mixed";
-  else if (/buffer|binary/.test(lower)) base = "Buffer";
-  else base = "String";
+  const { isArray, element, kind } = typeParts(field.type);
+  const base = field.ref ? "Schema.Types.ObjectId"
+    : { id: "Schema.Types.ObjectId", date: "Date", integer: "Number", number: "Number", boolean: "Boolean", object: "Schema.Types.Mixed", buffer: "Buffer" }[kind] || "String";
   const opts = [`type: ${base}`];
   if (field.ref) {
     const target = (bp.collections || []).find(c => c.id === field.ref);
@@ -122,7 +131,7 @@ function mongooseType(field, bp) {
   if (field.required) opts.push("required: true");
   if (field.unique) opts.push("unique: true");
   if (field.index && !field.unique) opts.push("index: true");
-  const enumMatch = /enum\(([^)]+)\)/i.exec(t) || /^([a-z_]+(?:\|[a-z_]+)+)$/i.exec(t);
+  const enumMatch = /enum\(([^)]+)\)/i.exec(element) || /^([a-z0-9_ -]+(?:\|[a-z0-9_ -]+)+)$/i.exec(element);
   if (enumMatch) {
     const values = enumMatch[1].split(/[|,]/).map(v => v.trim().replace(/['"]/g, "")).filter(Boolean);
     opts[0] = "type: String";
@@ -249,7 +258,7 @@ export function toScaffold(bp) {
   const name = bp.project?.name || "app";
   const slug = kebab(name);
   const files = [];
-  const add = (path, content) => files.push({ path, content });
+  const add = (path, content) => files.push({ path, content: redactSecrets(content) });
   const cols = bp.collections || [];
 
   add("README.md", [
@@ -369,7 +378,7 @@ export function toScaffold(bp) {
     devDependencies: { vite: "^6.0.7", "@vitejs/plugin-react": "^4.3.4" }
   }, null, 2) + "\n");
   add("client/vite.config.js", `import { defineConfig } from "vite";\nimport react from "@vitejs/plugin-react";\n\nexport default defineConfig({ plugins: [react()], server: { proxy: { "/api": "http://localhost:5000" } } });\n`);
-  add("client/index.html", `<!doctype html>\n<html lang="en">\n  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${name}</title></head>\n  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>\n</html>\n`);
+  add("client/index.html", `<!doctype html>\n<html lang="en">\n  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${name.replace(/[<>&]/g, "")}</title></head>\n  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>\n</html>\n`);
   add("client/src/main.jsx", `import React from "react";\nimport { createRoot } from "react-dom/client";\nimport App from "./App.jsx";\n\ncreateRoot(document.getElementById("root")).render(<App />);\n`);
   add("client/src/App.jsx", [
     `import { useEffect, useState } from "react";`, ``,

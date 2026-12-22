@@ -8,13 +8,16 @@
  *  - potentially affected: reached only through traceability links
  *    (requirements ↔ implementers, tests ↔ covered artifacts),
  *  - the compiler verdict before and after, and which findings the change
- *    introduces or resolves.
+ *    introduces or resolves,
+ *  - what breaks for existing callers, records and flows, field by field, and
+ *    which collections, endpoints, workflows, screens and tests are involved.
  * Nothing is persisted here; callers decide whether to accept.
  */
 import { buildGraph, walk, artifactName } from "./graph.js";
 import { applyPatch, touchedIds } from "./patch.js";
 import { diffBlueprints, describeDiff } from "./diff.js";
 import { compile, summarize } from "./compiler.js";
+import { analyzeBreaking } from "./breaking.js";
 
 export function analyzeImpact(base, ops) {
   const proposed = applyPatch(base, ops);
@@ -67,7 +70,8 @@ export function analyzeBlueprintChange(base, proposed, ops = null) {
   const introduced = after.findings.filter(f => !beforeIds.has(f.id));
   const resolved = before.findings.filter(f => !afterIds.has(f.id));
 
-  const risk = after.counts.errors > before.counts.errors ? "high"
+  const consequences = analyzeBreaking(base, proposed, diff);
+  const risk = after.counts.errors > before.counts.errors || consequences.breaking.some(b => b.level === "breaking") ? "high"
     : (transitive.length + direct.length) > 8 || changed.removed.length > 0 ? "medium" : "low";
 
   return {
@@ -77,6 +81,7 @@ export function analyzeBlueprintChange(base, proposed, ops = null) {
     changed,
     impact: { direct, transitive, potential, total: direct.length + transitive.length + potential.length },
     compiler: { before: summarize(before), after: summarize(after), introduced, resolved, report: after },
+    ...consequences,
     risk
   };
 }
