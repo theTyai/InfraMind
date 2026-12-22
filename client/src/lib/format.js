@@ -54,5 +54,8 @@ export function summariseDiff({ added, modified, removed, total }) {
   return `This ${list} ${total === 1 ? "item" : "items"}.`;
 }
 
+/** A small amount of money: "$0.02", "under $0.01". */
+export const money = usd => (usd <= 0 ? "free" : usd < 0.01 ? "under $0.01" : `$${usd.toFixed(2)}`);
+
 /** Checker messages quote an item's name after its ID. People only need the name. */
 export const plainMessage = message => message.replace(/\b[A-Z]{2,4}-[\w-]+ (?=")/g, "");

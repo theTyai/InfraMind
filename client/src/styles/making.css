@@ -71,3 +71,5 @@
   .making-board .drawing { width: max(100%, var(--natural)); max-width: none; max-height: none; }
   .making-stages { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; }
 }
+
+.making-again { display: flex; flex-wrap: wrap; gap: 12px; }

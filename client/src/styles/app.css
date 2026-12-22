@@ -200,3 +200,5 @@
 @media (max-width: 560px) {
   .sheet-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.model-pick { max-width: 420px; }

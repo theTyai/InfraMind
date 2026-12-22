@@ -19,13 +19,13 @@ async function refreshSession() {
 
 /** JSON fetch with cookie auth and one transparent refresh on 401. */
 export async function api(path, opts = {}) {
-  const { method = "GET", body, signal, retry = true } = opts;
+  const { method = "GET", body, signal, key, retry = true } = opts;
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       credentials: "include",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...(key && { "Idempotency-Key": key }) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal
     });
@@ -42,7 +42,25 @@ export async function api(path, opts = {}) {
   return data;
 }
 
-// ── Types for server payloads ────────────────────────────────────────────────
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+/**
+ * POST something that must happen once. Every attempt carries the same key, so
+ * when the connection drops half-way it can be sent again without creating a
+ * second project, change or paid AI request.
+ */
+export async function send(path, body, { tries = 4, pause = 700 } = {}) {
+  const key = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await api(path, { method: "POST", body, key });
+    } catch (err) {
+      const again = err.status === 0 || err.details?.code?.includes("in_progress");
+      if (!again || attempt >= tries) throw err;
+      await wait(pause * attempt);
+    }
+  }
+}
 
 export const Auth = {
   session: () => api("/api/auth/session"),
@@ -67,30 +85,32 @@ export const Projects = {
     );
     return api(`/api/projects?${q}`);
   },
-  create: body => api("/api/projects", { method: "POST", body }),
-  fromTemplate: (slug, name) => api("/api/projects/from-template", { method: "POST", body: { slug, name } }),
-  import: blueprint => api("/api/projects/import", { method: "POST", body: { blueprint } }),
+  create: body => send("/api/projects", body),
+  fromTemplate: (slug, name) => send("/api/projects/from-template", { slug, name }),
+  import: blueprint => send("/api/projects/import", { blueprint }),
   get: id => api(`/api/projects/${id}`),
   update: (id, body) => api(`/api/projects/${id}`, { method: "PATCH", body }),
   remove: id => api(`/api/projects/${id}`, { method: "DELETE" }),
-  duplicate: id => api(`/api/projects/${id}/duplicate`, { method: "POST" }),
+  duplicate: id => send(`/api/projects/${id}/duplicate`),
   revisions: id => api(`/api/projects/${id}/revisions`),
   revision: (id, v) => api(`/api/projects/${id}/revisions/${v}`),
-  restore: (id, v) => api(`/api/projects/${id}/revisions/${v}/restore`, { method: "POST" }),
-  generate: id => api(`/api/projects/${id}/generations`, { method: "POST", body: {} }),
+  restore: (id, v) => send(`/api/projects/${id}/revisions/${v}/restore`),
+  generate: (id, model) => send(`/api/projects/${id}/generations`, model ? { model } : {}),
+  resumeRun: (id, runId) => send(`/api/projects/${id}/generations/${runId}/resume`),
   run: (id, runId) => api(`/api/projects/${id}/generations/${runId}`),
   cancelRun: (id, runId) => api(`/api/projects/${id}/generations/${runId}/cancel`, { method: "POST" }),
   changes: id => api(`/api/projects/${id}/changes`),
   change: (id, cid) => api(`/api/projects/${id}/changes/${cid}`),
-  proposeAi: (id, prompt) => api(`/api/projects/${id}/changes`, { method: "POST", body: { mode: "ai", prompt } }),
-  proposeOps: (id, mode, title, ops) => api(`/api/projects/${id}/changes`, { method: "POST", body: { mode, title, ops } }),
-  accept: (id, cid) => api(`/api/projects/${id}/changes/${cid}/accept`, { method: "POST" }),
+  proposeAi: (id, prompt) => send(`/api/projects/${id}/changes`, { mode: "ai", prompt }),
+  proposeOps: (id, mode, title, ops) => send(`/api/projects/${id}/changes`, { mode, title, ops }),
+  accept: (id, cid) => send(`/api/projects/${id}/changes/${cid}/accept`),
   reject: (id, cid) => api(`/api/projects/${id}/changes/${cid}/reject`, { method: "POST" }),
   compile: id => api(`/api/projects/${id}/compile`)
 };
 
 export const Workspace = {
   dashboard: () => api("/api/dashboard"),
+  estimate: characters => api(`/api/ai/estimate?characters=${characters}`),
   activity: (limit = 20) => api(`/api/activity?limit=${limit}`)
 };
 

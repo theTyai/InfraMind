@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Braces, Check, CircleAlert, Database, ListChecks, Network, RotateCcw, Tag, Users, Workflow, X } from "lucide-react";
+import { ArrowLeft, Braces, Check, CircleAlert, Database, ListChecks, Network, Play, RotateCcw, Tag, Users, Workflow, X } from "lucide-react";
 import { Projects, runEventsUrl, ApiError } from "../lib/api";
 import { Button } from "../components/ui";
 import { Logo } from "../components/common";
 import { SystemDrawing } from "../components/Sheet";
 import { PartPicture } from "../components/flow/PartArt";
 import { useToast } from "../context/AppContext";
-import { cx, plural } from "../lib/format";
+import { cx, money, plural } from "../lib/format";
 
 /** The pipeline's stages in everyday words: a short name, and what is going on while it runs. */
 const STAGE_WORDS = {
@@ -31,37 +31,92 @@ const TALLY = [
 ];
 const FINISHED = ["succeeded", "failed", "cancelled"];
 
-/** Follows a run over Server-Sent Events, falling back to the saved copy when the stream drops. */
-function useRun(projectId, runId) {
+// The server sends something at least every 16 seconds, so a longer silence means the connection is dead.
+const SILENCE_MS = 40_000;
+const RECONNECT_MS = [1000, 2000, 4000, 8000, 15000, 15000, 30000];
+
+/**
+ * Follows a run over Server-Sent Events. When the connection drops it looks up
+ * the saved copy and connects again, so a server restart only shows as a pause.
+ * Changing `attempt` follows the same run again after it was continued.
+ */
+function useRun(projectId, runId, attempt) {
   const [run, setRun] = useState(null);
   const [lost, setLost] = useState(null);
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (!runId) return;
-    setRun(null);
+    let es, timer, silence, tries = 0, over = false;
     setLost(null);
-    const es = new EventSource(runEventsUrl(projectId, runId), { withCredentials: true });
-    const on = (type, change) =>
-      es.addEventListener(type, e => {
-        const data = JSON.parse(e.data);
-        setRun(r => (type === "snapshot" ? data.run : r && change(r, data)));
+    const connect = () => {
+      es = new EventSource(runEventsUrl(projectId, runId), { withCredentials: true });
+      const alive = () => {
+        clearTimeout(silence);
+        silence = setTimeout(dropped, SILENCE_MS);
+      };
+      alive();
+      es.addEventListener("ping", alive);
+      const on = (type, change) =>
+        es.addEventListener(type, e => {
+          alive();
+          const data = JSON.parse(e.data);
+          setRun(r => (type === "snapshot" ? data.run : r && change(r, data)));
+        });
+      on("snapshot");
+      on("stage", (r, { stage }) => ({ ...r, stages: r.stages.map(x => (x.id === stage.id ? { ...x, ...stage } : x)) }));
+      on("log", (r, { log }) => ({ ...r, logs: [...r.logs, log] }));
+      on("preview", (r, { preview }) => ({ ...r, preview }));
+      on("status", (r, { status }) => ({ ...r, status }));
+      on("done", (r, d) => ({ ...r, status: d.status, version: d.version ?? r.version, error: d.error || r.error, finishedAt: r.finishedAt || new Date().toISOString() }));
+      es.addEventListener("snapshot", () => {
+        tries = 0;
+        setWaiting(false);
       });
-    on("snapshot");
-    on("stage", (r, { stage }) => ({ ...r, stages: r.stages.map(x => (x.id === stage.id ? { ...x, ...stage } : x)) }));
-    on("log", (r, { log }) => ({ ...r, logs: [...r.logs, log] }));
-    on("preview", (r, { preview }) => ({ ...r, preview }));
-    on("status", (r, { status }) => ({ ...r, status }));
-    on("done", (r, d) => ({ ...r, status: d.status, version: d.version ?? r.version, error: d.error || r.error, finishedAt: r.finishedAt || new Date().toISOString() }));
-    es.addEventListener("done", () => es.close());
-    es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED) return;
+      es.addEventListener("done", () => {
+        clearTimeout(silence);
+        es.close();
+        // Read the final record too: it says whether the run can be continued and what it cost.
+        Projects.run(projectId, runId)
+          .then(r => !over && setRun(r.run))
+          .catch(() => {});
+      });
+      es.onerror = dropped;
+    };
+    const dropped = () => {
+      clearTimeout(silence);
       es.close();
       Projects.run(projectId, runId)
-        .then(r => setRun(r.run))
-        .catch(err => setLost(err instanceof ApiError ? err.message : "Lost connection to the server."));
+        .then(r => {
+          if (over) return;
+          setRun(r.run);
+          if (!FINISHED.includes(r.run.status)) again();
+        })
+        .catch(err => {
+          if (over) return;
+          // 0 and 5xx mean the server is away for a moment. Anything else will not fix itself.
+          if (!(err instanceof ApiError) || (err.status > 0 && err.status < 500)) setLost(err.message);
+          else again();
+        });
     };
-    return () => es.close();
-  }, [projectId, runId]);
-  return [run, lost];
+    const again = () => {
+      if (tries >= RECONNECT_MS.length) {
+        setWaiting(false);
+        setLost("The server is not answering. Your blueprint is not lost: reload this page in a few minutes.");
+        return;
+      }
+      setWaiting(true);
+      timer = setTimeout(connect, RECONNECT_MS[tries]);
+      tries += 1;
+    };
+    connect();
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      clearTimeout(silence);
+      es.close();
+    };
+  }, [projectId, runId, attempt]);
+  return [run, lost, waiting];
 }
 
 function useSeconds(run) {
@@ -85,7 +140,8 @@ export default function Generation() {
   const toast = useToast();
   const [project, setProject] = useState(null);
   const [retrying, setRetrying] = useState(false);
-  const [run, lost] = useRun(projectId, runId);
+  const [attempt, setAttempt] = useState(0);
+  const [run, lost, waiting] = useRun(projectId, runId, attempt);
   const seconds = useSeconds(run);
 
   useEffect(() => {
@@ -94,10 +150,21 @@ export default function Generation() {
       .catch(() => {});
   }, [projectId]);
 
-  const retry = async () => {
-    setRetrying(true);
+  const resume = async () => {
+    setRetrying("resume");
     try {
-      const r = await Projects.generate(projectId);
+      await Projects.resumeRun(projectId, runId);
+      setAttempt(n => n + 1);
+    } catch (e) {
+      toast("error", "Could not continue", e instanceof ApiError ? e.message : undefined);
+    } finally {
+      setRetrying(false);
+    }
+  };
+  const retry = async () => {
+    setRetrying("restart");
+    try {
+      const r = await Projects.generate(projectId, run?.model);
       nav(`/app/p/${projectId}/generate?run=${r.run.id}`, { replace: true });
     } catch (e) {
       toast("error", "Could not restart", e instanceof ApiError ? e.message : undefined);
@@ -111,6 +178,7 @@ export default function Generation() {
   const stopped = status === "failed" || status === "cancelled";
   const active = run?.stages.find(s => s.status === "active");
   const found = run?.preview;
+  const doneStages = run?.stages.filter(s => s.status === "completed").length || 0;
   const failedStage = run?.stages.find(s => s.id === run.error?.stage);
   const headline =
     status === "succeeded"
@@ -124,8 +192,12 @@ export default function Generation() {
     status === "succeeded"
       ? `Finished in ${plural(seconds, "second")}. Every part, request and flow is ready to explore.`
       : stopped
-        ? "Nothing from this attempt was saved."
-        : active
+        ? run.resumable
+          ? `${plural(doneStages, "stage")} of ${run.stages.length} finished and kept. Continue from there, or start over.`
+          : "Nothing from this attempt was saved."
+        : waiting
+          ? "Reconnecting to the server…"
+          : active
           ? `${STAGE_WORDS[active.id]?.[1] || active.label}…`
           : "Getting started…";
 
@@ -153,9 +225,23 @@ export default function Generation() {
           </Link>
         )}
         {stopped && (
-          <Button className="btn-pencil" size="lg" icon={<RotateCcw />} onClick={retry} loading={retrying}>
-            Try again
-          </Button>
+          <div className="making-again">
+            {run.resumable && (
+              <Button className="btn-pencil" size="lg" icon={<Play />} onClick={resume} loading={retrying === "resume"} disabled={!!retrying}>
+                Continue
+              </Button>
+            )}
+            <Button
+              className={run.resumable ? "btn-on-sheet" : "btn-pencil"}
+              size="lg"
+              icon={<RotateCcw />}
+              onClick={retry}
+              loading={retrying === "restart"}
+              disabled={!!retrying}
+            >
+              {run.resumable ? "Start over" : "Try again"}
+            </Button>
+          </div>
         )}
         {run && !stopped && status !== "succeeded" && (
           <div className="making-wait">
@@ -283,6 +369,12 @@ function Log({ run }) {
       {open && (
         <div ref={ref} className="making-log-lines" tabIndex={0} role="log">
           <p>Model: {run.model}</p>
+          {run.usage?.promptTokens > 0 && (
+            <p>
+              Used {(run.usage.promptTokens + run.usage.completionTokens).toLocaleString()} tokens
+              {run.usage.cost != null && `, ${money(run.usage.cost)}`}
+            </p>
+          )}
           {run.logs.map((l, i) => (
             <p key={i} className={l.level}>
               <time>{new Date(l.at).toLocaleTimeString([], { hour12: false })}</time> {l.message}

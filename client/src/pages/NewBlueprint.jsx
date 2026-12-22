@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Sparkles, AlertTriangle, ChevronDown } from "lucide-react";
-import { Projects, ApiError } from "../lib/api";
+import { Projects, Workspace, ApiError } from "../lib/api";
 import { Button, Field, Input, Textarea } from "../components/ui";
 import { useAuth, useToast } from "../context/AppContext";
-import { cx } from "../lib/format";
+import { cx, money } from "../lib/format";
 
 const MIN_DESCRIPTION = 30;
 
@@ -66,6 +66,12 @@ const DETAILS = [
   { key: "constraints", label: "Anything it must respect", placeholder: "Privacy rules, budget, deadlines" }
 ];
 
+function costNote(cost, basis) {
+  if (cost == null) return "";
+  if (cost === 0) return ". This model is free";
+  return `, and costs ${cost < 0.01 ? "" : "about "}${money(cost)} (${basis === "history" ? "based on your last blueprints" : "a rough guess"})`;
+}
+
 export default function NewBlueprint() {
   const nav = useNavigate();
   const toast = useToast();
@@ -76,8 +82,25 @@ export default function NewBlueprint() {
   const [showDetails, setShowDetails] = useState(false);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(null);
+  const [estimate, setEstimate] = useState(null);
+  const [model, setModel] = useState(null);
   const set = key => e => setSpec(s => ({ ...s, [key]: e.target.value }));
   const filled = DETAILS.filter(d => spec[d.key]?.trim()).length;
+
+  // Rounded, so typing does not ask for a new estimate with every letter.
+  const characters = Math.ceil(Object.values(spec).join(" ").length / 500) * 500;
+  useEffect(() => {
+    if (!ai.configured) return;
+    let current = true;
+    Workspace.estimate(characters)
+      .then(r => current && setEstimate(r))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [ai.configured, characters]);
+  const offered = estimate?.models || [];
+  const chosen = offered.find(m => m.id === (model || ai.model)) || offered[0];
 
   const fillExample = example => {
     setName(example.name);
@@ -104,7 +127,7 @@ export default function NewBlueprint() {
         nav(`/app/p/${project.id}`);
         return;
       }
-      const { run } = await Projects.generate(project.id);
+      const { run } = await Projects.generate(project.id, chosen?.id);
       nav(`/app/p/${project.id}/generate?run=${run.id}`);
     } catch (e) {
       toast("error", "Could not start", e instanceof ApiError ? e.message : undefined);
@@ -175,10 +198,28 @@ export default function NewBlueprint() {
             ))}
           </div>
         )}
+
+        {offered.length > 1 && (
+          <Field label="AI model" hint="Larger models cost more and usually think of more details.">
+            {id => (
+              <select id={id} className="select model-pick" value={chosen.id} onChange={e => setModel(e.target.value)}>
+                {offered.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                    {m.cost != null ? `, ${m.cost >= 0.01 ? "about " : ""}${money(m.cost)}` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
       </div>
 
       <div className="new-actions">
-        <span className="muted">Usually takes one to two minutes.</span>
+        <span className="muted">
+          Usually takes one to two minutes
+          {costNote(chosen?.cost, estimate?.basis)}.
+        </span>
         <Button onClick={() => create(false)} loading={busy === "draft"} disabled={!!busy}>
           Save draft
         </Button>
