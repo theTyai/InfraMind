@@ -6,6 +6,9 @@ import { layoutCollections, layoutFlow } from "../src/lib/layout";
 import { layoutDrawing } from "../src/lib/drawing";
 import { requestJourney } from "../src/lib/journey";
 import { topologySvg } from "../src/lib/exportDiagram";
+import { analyzeImpact, compile } from "@inframind/engine";
+import { fieldEdit } from "../src/lib/fieldEdit";
+import { impactMap, MAP } from "../src/lib/impactMap";
 import { buildFiles } from "../src/workspace/build/BuildWorkspace";
 
 const bp = DEMOS[0].blueprint;
@@ -97,5 +100,58 @@ describe("exports", () => {
       expect(openapi.openapi).toMatch(/^3\.1/);
       expect(new Set(paths).size).toBe(paths.length);
     }
+  });
+});
+
+describe("field edits", () => {
+  const products = bp.collections.find(c => c.name === "products");
+  const preview = choice => analyzeImpact(bp, fieldEdit(products, choice).ops);
+
+  it("shows who still uses a removed field", () => {
+    const a = preview({ field: "priceCents", edit: "remove" });
+    expect(a.risk).toBe("high");
+    expect(a.fields[0]).toMatchObject({ name: "products", field: "priceCents", kind: "removed" });
+    expect(a.fields[0].endpoints).toContain("EP-3");
+    expect(a.affected.tests.length).toBeGreaterThan(0);
+  });
+  it("keeps the other fields and explains bad names", () => {
+    const { ops, title } = fieldEdit(products, { field: "", edit: "add", type: "String", name: "barcode" });
+    expect(title).toBe("Add products.barcode");
+    expect(ops[0].changes.fields).toHaveLength(products.fields.length + 1);
+    expect(() => fieldEdit(products, { field: "", edit: "add", type: "String", name: "sku" })).toThrow(/already has/);
+    expect(() => fieldEdit(products, { field: "", edit: "add", type: "String", name: "bar code" })).toThrow(/letters/);
+  });
+});
+
+describe("impact map", () => {
+  it("lays out every demo's removals without overlaps or loose lines", () => {
+    for (const d of DEMOS)
+      for (const key of ["components", "collections", "endpoints"])
+        for (const item of d.blueprint[key]) {
+          const map = impactMap(d.blueprint, analyzeImpact(d.blueprint, [{ op: "remove", collection: key, id: item.id }]));
+          const spots = map.nodes.map(n => `${n.x},${n.y}`);
+          expect(new Set(spots).size).toBe(spots.length);
+          for (const n of map.nodes) {
+            expect(n.x + MAP.width).toBeLessThanOrEqual(map.width);
+            expect(n.y + MAP.height).toBeLessThanOrEqual(map.height);
+          }
+          for (const l of map.lines) expect(l.from.x).toBeLessThan(l.to.x);
+        }
+  });
+  it("follows a collection to its requests, flows, screens and tests", () => {
+    const orders = bp.collections.find(c => c.name === "orders");
+    const map = impactMap(bp, analyzeImpact(bp, [{ op: "remove", collection: "collections", id: orders.id }]));
+    expect(map.columns.map(c => c.id)).toEqual(["changed", "data", "api", "use", "tests"]);
+    expect(map.lines.some(l => l.from.id === orders.id)).toBe(true);
+  });
+});
+
+describe("downloads", () => {
+  it("contain no pasted credentials", () => {
+    const leaky = structuredClone(bp);
+    const secret = "sk-or-v1-0123456789abcdef0123456789abcdef";
+    leaky.project.summary += ` Our key is ${secret}.`;
+    expect(compile(leaky).findings.some(f => f.ruleId === "SEC-008")).toBe(true);
+    for (const f of buildFiles(leaky)) expect(f.content, f.path).not.toContain(secret);
   });
 });

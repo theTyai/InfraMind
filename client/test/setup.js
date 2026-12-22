@@ -11,7 +11,7 @@ class RO {
   disconnect() {}
 }
 globalThis.ResizeObserver ||= RO;
-if (!window.matchMedia) {
+if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 }
-if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {};
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {};

@@ -62,6 +62,23 @@ describe("public pages", () => {
 });
 
 describe("demo workspace", () => {
+  it("shows what breaks when a field is removed", async () => {
+    renderAt("/demo/commerceflow/impact");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "products" }));
+    await userEvent.selectOptions(screen.getByLabelText(/change one field of products/), "priceCents");
+    await userEvent.click(screen.getByRole("button", { name: "Preview this change" }));
+    expect(await screen.findByRole("heading", { name: /This breaks/ })).toBeInTheDocument();
+    expect(screen.getByText(/products\.priceCents is removed/)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "How far the change reaches" })).toBeInTheDocument();
+  });
+
+  it("says how much of the blueprint the checks can vouch for", async () => {
+    renderAt("/demo/commerceflow/validate");
+    await userEvent.click(await screen.findByRole("tab", { name: "Coverage" }));
+    expect(screen.getByText("Requirements a test covers")).toBeInTheDocument();
+    expect(screen.getAllByRole("meter").length).toBeGreaterThan(4);
+  });
+
   it("opens the overview without network calls beyond auth", async () => {
     renderAt("/demo/commerceflow");
     expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
