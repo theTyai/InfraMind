@@ -11,6 +11,8 @@ export function humanise(event) {
   const words = event.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.-]+/g, " ").toLowerCase().trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+/** Where a flow starts and ends has round sides. */
+const radius = (s, wf) => (s.id === wf.initial || s.terminal || s.failure ? STATE_H / 2 : 12);
 const labelOf = t => humanise(t.event);
 
 /** Splits a step's name over at most two centred lines. */
@@ -42,7 +44,7 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
     >
       <defs>
         {["idle", "live", "taken"].map(k => (
-          <marker key={k} id={`${wf.id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <marker key={k} id={`${wf.id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M0 0L10 5L0 10Z" className={`arrow ${k}`} />
           </marker>
         ))}
@@ -67,8 +69,8 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
             onClick={choose ? () => onChoose(t) : undefined}
           >
             {t.guard && <title>{`Only if ${t.guard}`}</title>}
-            <rect x={-e.w / 2} y={-13} width={e.w} height={26} rx={13} />
-            <text textAnchor="middle" y={4.5}>
+            <rect x={-e.w / 2} y={-15} width={e.w} height={30} rx={15} />
+            <text textAnchor="middle" y={5}>
               {labelOf(t)}
             </text>
           </g>
@@ -91,10 +93,11 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
               )}
             >
               <title>{`${s.name}${here ? " (you are here)" : ""}`}</title>
-              <rect width={STATE_W} height={STATE_H} rx={s.id === wf.initial || s.terminal || s.failure ? STATE_H / 2.4 : 6} />
-              <Icon x={STATE_W / 2 - 13} y={lines.length > 1 ? 13 : 19} width={26} height={26} strokeWidth={1.7} aria-hidden />
+              <rect className="f-edge" y={4} width={STATE_W} height={STATE_H} rx={radius(s, wf)} />
+              <rect className="f-body" width={STATE_W} height={STATE_H} rx={radius(s, wf)} />
+              <Icon x={STATE_W / 2 - 12} y={lines.length > 1 ? 11 : 16} width={24} height={24} strokeWidth={2} aria-hidden />
               {lines.map((line, i) => (
-                <text key={line} x={STATE_W / 2} y={(lines.length > 1 ? 58 : 66) + i * 16} textAnchor="middle">
+                <text key={line} x={STATE_W / 2} y={(lines.length > 1 ? 53 : 61) + i * 17} textAnchor="middle">
                   {line}
                 </text>
               ))}

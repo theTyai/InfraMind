@@ -1,255 +1,204 @@
 import { cx } from "../../lib/format";
 
 /**
- * Small isometric pictures, one for each kind of part.
- * World axes: x runs down-right, y runs down-left, z runs up.
+ * Every part of a system is a module you could patch into a rack. Each kind has
+ * its own face, drawn 152 by 60, that shows what the part does. The moving bits
+ * only run while the module is busy.
  */
-const COS = 0.866,
-  SIN = 0.5;
-export const iso = (x, y, z = 0) => [(x - y) * COS, (x + y) * SIN - z];
-const n = v => Math.round(v * 100) / 100;
-const pts = list => list.map(p => iso(...p).map(n).join(",")).join(" ");
-
-/** Transforms that lay a flat drawing onto one face of a box. */
-const onTop = (x, y, z) => {
-  const [e, f] = iso(x, y, z);
-  return `matrix(${COS} ${SIN} ${-COS} ${SIN} ${n(e)} ${n(f)})`;
-};
-/** Face looking down-left (constant y): u runs along x, v runs down. */
-const onLeft = (x, y, z) => {
-  const [e, f] = iso(x, y, z);
-  return `matrix(${COS} ${SIN} 0 1 ${n(e)} ${n(f)})`;
-};
-/** Face looking down-right (constant x): u runs from front to back, v runs down. */
-const onRight = (x, y, z) => {
-  const [e, f] = iso(x, y, z);
-  return `matrix(${COS} ${-SIN} 0 1 ${n(e)} ${n(f)})`;
-};
-
-/** A box whose base corner is x,y,z. */
-function Box({ x, y, z = 0, w, d, h, className }) {
-  const X = x + w,
-    Y = y + d,
-    Z = z + h;
-  return (
-    <g className={cx("a-box", className)}>
-      <polygon className="a-left" points={pts([[x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z]])} />
-      <polygon className="a-right" points={pts([[X, Y, Z], [X, y, Z], [X, y, z], [X, Y, z]])} />
-      <polygon className="a-top" points={pts([[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]])} />
-    </g>
-  );
-}
-/** An upright cylinder centred on x,y. */
-function Drum({ x = 0, y = 0, z = 0, r, h }) {
-  const [cx0, base] = iso(x, y, z);
-  const rx = n(r * 1.2247),
-    ry = n(r * 0.7071),
-    top = base - h;
-  return (
-    <g>
-      <path className="a-left" d={`M${n(cx0 - rx)},${n(top)} V${n(base)} A${rx},${ry} 0 0 0 ${n(cx0)},${n(base + ry)} V${n(top)}Z`} />
-      <path className="a-right" d={`M${n(cx0 + rx)},${n(top)} V${n(base)} A${rx},${ry} 0 0 1 ${n(cx0)},${n(base + ry)} V${n(top)}Z`} />
-      <ellipse className="a-top" cx={n(cx0)} cy={n(top)} rx={rx} ry={ry} />
-    </g>
-  );
-}
-const Slab = () => <Box x={-27} y={-27} z={-4} w={54} d={54} h={4} className="a-slab" />;
+export const FACE_W = 152;
+export const FACE_H = 60;
 
 const Screen = () => (
   <>
-    <Box x={-7} y={-7} w={14} d={8} h={5} />
-    <Box x={-24} y={-6} z={4} w={48} d={4} h={36} />
-    <g transform={onLeft(-24, -2, 40)}>
-      <rect className="a-glass" x="3" y="3" width="42" height="30" />
-      <path className="a-ink" d="M3 9H45" />
-      <circle className="a-dot" cx="6.6" cy="6" r="1.2" />
-      <circle className="a-dot" cx="10.6" cy="6" r="1.2" />
-      <rect className="a-lit a-blink" x="7" y="13" width="17" height="15" />
-      <path className="a-ink bold" d="M28 15H41M28 20H41M28 25H36" />
-    </g>
-    <Box x={-17} y={12} w={32} d={11} h={2} />
+    <rect className="i-line" x="14" y="9" width="92" height="46" rx="4" />
+    <path className="i-line" d="M14 19H106" />
+    <circle className="i-fill" cx="20" cy="14" r="1.8" />
+    <circle className="i-fill" cx="26" cy="14" r="1.8" />
+    <rect className="i-hot go-blink" x="20" y="25" width="30" height="24" rx="2" />
+    <path className="i-line" d="M57 28H98M57 35H92M57 42H98M57 49H78" />
+    <path className="i-fill go-nudge" d="M118 26v20l5-4.6 3.6 7.8 3.8-1.8-3.6-7.6 6.8-.6z" />
   </>
 );
-const Gate = () => (
+const Switch = () => (
   <>
-    <g transform={onTop(0, 0, 0)}>
-      <path className="a-ink" strokeDasharray="5 4" d="M-26 0H26" />
-    </g>
-    <Box x={-5} y={-24} w={10} d={9} h={34} />
-    <Box x={-5} y={15} w={10} d={9} h={34} />
-    <Box x={-7} y={-26} z={34} w={14} d={52} h={8} />
-    <g transform={onRight(7, 26, 42)}>
-      <path className="a-lit-line" d="M18 4H34M30 1.4L34 4L30 6.6" />
+    <path className="i-line" d="M12 14H42M12 30H40M12 46H42M110 14H140M112 30H140M110 46H140" />
+    <circle className="i-fill" cx="76" cy="30" r="24" />
+    <g className="go-turn">
+      <circle className="i-none" cx="76" cy="30" r="24" />
+      <rect className="i-paper" x="73" y="8" width="6" height="22" rx="3" />
     </g>
   </>
 );
 const Splitter = () => (
   <>
-    <g transform={onTop(0, 0, 0)}>
-      <path className="a-ink bold" d="M-18 0H16M0 0V-19H16M0 0V19H16" />
-    </g>
-    <Box x={-25} y={-9} w={18} d={18} h={22} />
-    <Box x={13} y={-24} w={11} d={11} h={11} />
-    <Box x={13} y={-5} w={11} d={11} h={11} />
-    <Box x={13} y={14} w={11} d={11} h={11} />
+    <path className="i-line bold" d="M14 30H56C76 30 72 12 96 12M56 30H96M56 30C76 30 72 48 96 48" />
+    <circle className="i-fill" cx="56" cy="30" r="8" />
+    {[12, 30, 48].map((y, i) => (
+      <rect key={y} className="i-fill go-blink" style={{ animationDelay: `${i * 0.2}s` }} x="98" y={y - 7} width="38" height="14" rx="3" />
+    ))}
   </>
 );
-const Padlock = () => {
-  const [ax, ay] = iso(-10, 8, 25);
-  const [bx, by] = iso(10, 8, 25);
-  return (
-    <>
-      <path className="a-shackle under" d={`M${ax},${ay} v-10 C${ax},${ay - 26} ${bx},${by - 26} ${bx},${by - 10} v10`} />
-      <path className="a-shackle" d={`M${ax},${ay} v-10 C${ax},${ay - 26} ${bx},${by - 26} ${bx},${by - 10} v10`} />
-      <Box x={-18} y={-2} w={36} d={16} h={26} />
-      <g transform={onLeft(-18, 14, 26)}>
-        <circle className="a-lit a-blink" cx="18" cy="11" r="4" />
-        <path className="a-lit a-blink" d="M16.4 12H19.6L20.6 20H15.4Z" />
-      </g>
-    </>
-  );
-};
-const Rack = () => (
+const Lock = () => (
   <>
-    <Box x={-18} y={-18} w={36} d={36} h={46} />
-    <g transform={onLeft(-18, 18, 46)}>
-      {[0, 1, 2].map(i => (
-        <g key={i} transform={`translate(4 ${5 + i * 13})`}>
-          <rect className="a-glass" width="28" height="9" />
-          <circle className="a-lit a-blink" style={{ animationDelay: `${i * -0.7}s` }} cx="4.6" cy="4.5" r="1.7" />
-          <path className="a-ink" d="M10 4.5H24" />
-        </g>
+    <circle className="i-fill" cx="38" cy="30" r="23" />
+    <g className="go-turn slow">
+      <circle className="i-none" cx="38" cy="30" r="23" />
+      <circle className="i-paper" cx="38" cy="25" r="6" />
+      <path className="i-paper" d="M35.4 27h5.2l3 15h-11.2z" />
+    </g>
+    {[0, 1, 2, 3].map(i => (
+      <circle key={i} className={cx(i < 3 ? "i-fill" : "i-line", "go-blink")} style={{ animationDelay: `${i * 0.14}s` }} cx={80 + i * 18} cy="22" r="5.5" />
+    ))}
+    <path className="i-line bold" d="M75 42H138" />
+  </>
+);
+const Service = () => (
+  <>
+    {[26, 60].map((x, i) => (
+      <g key={x}>
+        <circle className="i-fill" cx={x} cy="26" r="14" />
+        <path className={cx("i-paper-line", !i && "go-turn")} d={i ? `M${x} 26L${x + 8} 17` : `M${x} 26V14`} style={{ transformOrigin: `${x}px 26px` }} />
+        <path className="i-line" d={`M${x - 10} 50H${x + 10}`} />
+      </g>
+    ))}
+    {[34, 22, 42, 28, 38, 18].map((h, i) => (
+      <rect key={i} className="i-fill go-level" style={{ animationDelay: `${i * -0.17}s` }} x={90 + i * 9} y={51 - h} width="5.5" height={h} />
+    ))}
+  </>
+);
+const reel = x => (
+  <g key={x}>
+    <circle className="i-fill" cx={x} cy="28" r="20" />
+    <g className="go-reel" style={{ transformOrigin: `${x}px 28px` }}>
+      <circle className="i-none" cx={x} cy="28" r="20" />
+      {[0, 120, 240].map(a => (
+        <circle key={a} className="i-face" r="5" cx={x + 11 * Math.cos((a * Math.PI) / 180)} cy={28 + 11 * Math.sin((a * Math.PI) / 180)} />
       ))}
     </g>
-    <g transform={onRight(18, 18, 46)}>
-      <path className="a-ink" d="M5 9H31M5 14H31M5 19H31M5 24H31" />
-    </g>
+  </g>
+);
+const Tape = () => (
+  <>
+    {[42, 110].map(reel)}
+    <path className="i-line bold" d="M42 51H110" />
+    <rect className="i-fill" x="68" y="45" width="16" height="11" rx="2" />
   </>
 );
-const COG = Array.from({ length: 8 }, (_, i) => {
-  const a = (i * Math.PI) / 4;
-  const p = (r, t) => `${n(Math.cos(a + t) * r)},${n(Math.sin(a + t) * r)}`;
-  return `${i ? "L" : "M"}${p(11, -0.26)} L${p(15.5, -0.17)} L${p(15.5, 0.17)} L${p(11, 0.26)}`;
-}).join(" ");
-const Machine = () => (
+const Line = () => (
   <>
-    <Box x={-21} y={-21} w={42} d={42} h={20} />
-    <g transform={onLeft(-21, 21, 20)}>
-      <path className="a-ink bold" d="M5 7H18M5 12H14" />
-      <circle className="a-lit a-blink" cx="35" cy="9.5" r="2.4" />
+    <path className="i-line bold" d="M10 47H142" />
+    <g className="go-belt">
+      {[0, 1, 2, 3, 4].map(i => (
+        <rect key={i} className={i === 4 ? "i-hot" : "i-fill"} x={14 + i * 25} y="19" width="19" height="22" rx="3" />
+      ))}
     </g>
-    {[20, 25].map((z, i) => (
-      <g key={z} transform={onTop(0, 0, z)}>
-        <g className="a-spin">
-          <path className={i ? "a-cog" : "a-cog under"} d={`${COG}Z`} />
-          {i > 0 && <circle className="a-hole" r="5" />}
-        </g>
+    <path className="i-line" d="M14 10H34M118 10h18m-5-4 5 4-5 4" />
+  </>
+);
+const Platters = () => (
+  <>
+    {[42, 29, 16].map((y, i) => (
+      <g key={y}>
+        <path className="i-fill" d={`M14 ${y}v6c0 5 14 8 30 8s30-3 30-8v-6z`} />
+        <ellipse className={i === 2 ? "i-face-line" : "i-fill"} cx="44" cy={y} rx="30" ry="8" />
+      </g>
+    ))}
+    {[12, 24, 36, 48].map((y, i) => (
+      <g key={y}>
+        <rect className="i-fill" x="90" y={y - 3} width="6" height="6" />
+        <path className="i-line go-write" style={{ animationDelay: `${i * 0.18}s` }} d={`M103 ${y}H${[138, 128, 138, 120][i]}`} pathLength="1" />
       </g>
     ))}
   </>
 );
-const Conveyor = () => (
+const Quick = () => (
   <>
-    <Box x={-27} y={-11} w={54} d={22} h={12} />
-    <g transform={onLeft(-27, 11, 12)}>
-      {[7, 17, 27, 37, 47].map(x => (
-        <circle key={x} className="a-ink fillless" cx={x} cy="6" r="3" />
-      ))}
-    </g>
-    <g className="a-belt">
-      {[-31, -13, 5].map(x => (
-        <g key={x} className="a-parcel">
-          <Box x={x} y={-6} z={12} w={12} d={12} h={11} />
+    <path className="i-fill go-blink" d="M44 4 22 33h14l-5 23 24-31H40z" />
+    {[0, 1, 2].flatMap(r =>
+      [0, 1, 2, 3].map(c => (
+        <rect key={`${r}${c}`} className={(r * 4 + c) % 3 ? "i-fill" : "i-line"} x={76 + c * 17} y={9 + r * 15} width="12" height="11" rx="2" />
+      ))
+    )}
+  </>
+);
+const Drawers = () => (
+  <>
+    {[0, 1, 2].flatMap(c =>
+      [0, 1].map(r => (
+        <g key={`${c}${r}`} className={c === 1 && r === 0 ? "go-nudge" : undefined}>
+          <rect className={c === 1 && r === 0 ? "i-fill" : "i-line"} x={14 + c * 43} y={8 + r * 24} width="37" height="19" rx="3" />
+          <path className={c === 1 && r === 0 ? "i-paper-line" : "i-line bold"} d={`M${27 + c * 43} ${18 + r * 24}h11`} />
         </g>
-      ))}
-    </g>
+      ))
+    )}
   </>
 );
-const Disks = () => (
+const World = () => (
   <>
-    {[0, 14, 28].map((z, i) => (
-      <g key={z}>
-        <Drum z={z} r={19} h={12} />
-        <circle className="a-lit a-blink" style={{ animationDelay: `${i * -0.5}s` }} cx={-13} cy={n(-z + 5)} r="1.7" />
-      </g>
-    ))}
-  </>
-);
-const Chip = () => (
-  <>
-    <g transform={onTop(0, 0, 0)}>
-      <path className="a-ink bold" d="M-25 -12H25M-25 0H25M-25 12H25M-12 -25V25M0 -25V25M12 -25V25" />
-    </g>
-    <Box x={-18} y={-18} w={36} d={36} h={10} />
-    <g transform={onTop(0, 0, 10)}>
-      <rect className="a-ink fillless" x="-13" y="-13" width="26" height="26" />
-    </g>
-    <path className="a-lit a-bolt" d="M3 -44L-10 -22H-1L-5 -5L10 -28H1Z" />
-  </>
-);
-const Crates = () => (
-  <>
-    {[
-      [-22, -8, 0],
-      [0, -20, 0],
-      [0, 2, 0],
-      [-10, -8, 20]
-    ].map(([x, y, z]) => (
-      <g key={`${x}${y}${z}`}>
-        <Box x={x} y={y} z={z} w={20} d={20} h={20} />
-        <g transform={onLeft(x, y + 20, z + 20)}>
-          <path className="a-ink" d="M0 5H20M7 9H13" />
-        </g>
-      </g>
-    ))}
-  </>
-);
-const Planet = () => (
-  <>
-    <Drum r={10} h={5} />
-    <g transform="translate(0 -31)">
-      <circle className="a-globe" r="22" />
-      <path className="a-ink" d="M-22 0H22M-19 -11H19M-19 11H19" />
-      <ellipse className="a-ink fillless" rx="9" ry="22" />
-      <path className="a-ink" d="M0 -22V22" />
-    </g>
-    <g className="a-orbit">
-      <ellipse className="a-ink fillless" cx="0" cy="-31" rx="33" ry="10" transform="rotate(-18 0 -31)" />
-    </g>
+    <circle className="i-line bold" cx="46" cy="30" r="22" />
+    <path className="i-line" d="M24 30H68M28 18H64M28 42H64" />
+    <ellipse className="i-line go-spin-flat" cx="46" cy="30" rx="10" ry="22" />
+    <path className="i-line bold go-nudge" d="M92 40 122 12M104 10h20v20" />
   </>
 );
 
-const ART = {
+const FACES = {
   frontend: Screen,
-  gateway: Gate,
+  gateway: Switch,
   loadbalancer: Splitter,
-  auth: Padlock,
-  backend: Rack,
-  worker: Machine,
-  queue: Conveyor,
-  database: Disks,
-  cache: Chip,
-  storage: Crates,
-  external: Planet
+  auth: Lock,
+  backend: Service,
+  worker: Tape,
+  queue: Line,
+  database: Platters,
+  cache: Quick,
+  storage: Drawers,
+  external: World
 };
-const HOLDS_DATA = new Set(["database", "cache", "storage"]);
 
-/** The picture as an SVG group. Its slab is centred on 0,0 and it stands about 60 high. */
-export function PartArt({ kind }) {
-  const Shape = ART[kind] || Rack;
+export function Face({ kind }) {
+  const Art = FACES[kind] || Service;
+  const known = FACES[kind] ? kind : "backend";
   return (
-    <g className={cx("art", HOLDS_DATA.has(kind) && "holds-data", kind === "external" && "outside")} aria-hidden>
-      <Slab />
-      <Shape />
+    <g className="face" style={{ "--face": `var(--f-${known})` }} aria-hidden>
+      <rect className="face-plate" width={FACE_W} height={FACE_H} rx="6" />
+      <Art />
     </g>
   );
 }
 
-/** The same picture on its own. */
-export function PartPicture({ kind, size = 72, className }) {
+const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** A module at 168 by 116, or without its name when `small` (168 by 76). */
+export function Module({ kind, name, tech, small, lamp }) {
+  const h = small ? 76 : 116;
   return (
-    <svg className={className} viewBox="-50 -66 100 100" width={size} height={size} aria-hidden>
-      <PartArt kind={kind} />
+    <g className={cx("mod", kind === "external" && "outside")}>
+      <rect className="mod-edge" y="4" width="168" height={h} rx="12" />
+      <rect className="mod-body" width="168" height={h} rx="12" />
+      <g transform="translate(8 8)">
+        <Face kind={kind} />
+      </g>
+      {!small && (
+        <>
+          <text className="mod-name" x="12" y="88">
+            {clip(name, 20)}
+          </text>
+          <text className="mod-tech" x="12" y="105">
+            {clip(tech || "", 25)}
+          </text>
+        </>
+      )}
+      {lamp && <circle className={cx("mod-lamp", lamp)} cx="155" cy="101" r="5" />}
+    </g>
+  );
+}
+
+/** One module on its own. */
+export function PartPicture({ kind, size = 96, className }) {
+  return (
+    <svg className={cx("part-picture", className)} viewBox="0 0 168 81" width={size} aria-hidden>
+      <Module kind={kind} small />
     </svg>
   );
 }

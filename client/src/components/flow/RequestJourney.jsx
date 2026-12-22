@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { journeyParts, requestJourney } from "../../lib/journey";
 import { useInView, usePlayer } from "../../lib/motion";
-import { Sheet, SystemDrawing } from "../Sheet";
+import { Bench, SystemDrawing } from "../Bench";
 import { JourneyBar } from "./JourneyBar";
 
 /** The route one request takes, drawn with only the parts it touches. Mount with a key per endpoint. */
@@ -13,10 +13,10 @@ export function RequestJourney({ bp, ep, onPick, auto = true }) {
   if (!steps.length) return null;
   return (
     <div ref={ref} className="request-journey">
-      <Sheet>
+      <Bench>
         <SystemDrawing bp={parts} mode="LR" journey={{ steps, player }} onPick={onPick} />
-        <JourneyBar player={player} steps={steps} />
-      </Sheet>
+      </Bench>
+      <JourneyBar player={player} steps={steps} />
     </div>
   );
 }

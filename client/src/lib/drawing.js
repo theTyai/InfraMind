@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 
-/** Geometry shared by the interactive map, the static sheets and the image export. */
-export const NODE_W = 150;
-export const NODE_H = 118;
+/** Geometry shared by the interactive map, the still drawings and the image export. */
+export const NODE_W = 168;
+export const NODE_H = 116;
 
 const TIER = {
   frontend: 0,
@@ -20,7 +20,7 @@ const TIER = {
 const TIER_LABELS = ["What people use", "Entry point", "Services", "Background work", "Storage", "Outside services"];
 
 export function layoutDrawing(bp, mode, opts = {}) {
-  const { nodeW = NODE_W, nodeH = NODE_H, rankGap = mode === "TB" ? 58 : 66, nodeGap = 26 } = opts;
+  const { nodeW = NODE_W, nodeH = NODE_H, rankGap = mode === "TB" ? 70 : 84, nodeGap = 34 } = opts;
   const nodes = {};
   const edges = {};
   const columns = [];
@@ -34,12 +34,12 @@ export function layoutDrawing(bp, mode, opts = {}) {
       cols.set(t, [...(cols.get(t) || []), c.id]);
     }
     const tallest = Math.max(1, ...[...cols.values()].map(v => v.length));
-    const step = nodeH + 30;
+    const step = nodeH + 36;
     [...cols.keys()]
       .sort((a, b) => a - b)
       .forEach((t, col) => {
         const list = cols.get(t);
-        const x = col * (nodeW + 70);
+        const x = col * (nodeW + 96);
         columns.push({ label: TIER_LABELS[t], x });
         list.forEach((id, row) => {
           nodes[id] = { x, y: 36 + ((tallest - list.length) * step) / 2 + row * step };
@@ -48,21 +48,16 @@ export function layoutDrawing(bp, mode, opts = {}) {
     for (const c of links) {
       const a = nodes[c.from],
         b = nodes[c.to];
-      const ay = a.y + nodeH / 2,
-        by = b.y + nodeH / 2;
-      if (a.x === b.x) {
-        const down = b.y > a.y;
-        edges[c.id] = [
-          { x: a.x + nodeW / 2, y: down ? a.y + nodeH : a.y },
-          { x: b.x + nodeW / 2, y: down ? b.y : b.y + nodeH }
-        ];
-      } else {
-        const right = b.x > a.x;
-        edges[c.id] = [
-          { x: right ? a.x + nodeW : a.x, y: ay },
-          { x: right ? b.x : b.x + nodeW, y: by }
-        ];
-      }
+      const middle = n => ({ x: n.x + nodeW / 2, y: n.y + nodeH / 2 });
+      // Two parts in one column are joined by a loop out of their right sides.
+      edges[c.id] =
+        a.x === b.x
+          ? [
+              { x: a.x + nodeW, y: a.y + nodeH / 2 },
+              { x: a.x + nodeW + 40, y: (a.y + b.y + nodeH) / 2 },
+              { x: b.x + nodeW, y: b.y + nodeH / 2 }
+            ]
+          : [middle(a), middle(b)];
     }
   } else {
     const g = new dagre.graphlib.Graph({ multigraph: true });
@@ -80,27 +75,76 @@ export function layoutDrawing(bp, mode, opts = {}) {
       if (e?.points) edges[c.id] = e.points;
     }
   }
+  plugIn(links, nodes, edges, mode, nodeW, nodeH);
   const xs = Object.values(nodes).map(p => p.x),
     ys = Object.values(nodes).map(p => p.y);
   return { mode, nodeW, nodeH, nodes, edges, columns, width: Math.max(0, ...xs) + nodeW, height: Math.max(0, ...ys) + nodeH };
 }
 
-/** Smooth path through the route points, leaving and entering parts straight on. */
+/** Gives every cable its own socket, so cables that share a side of a module do not pile up. */
+function plugIn(links, nodes, edges, mode, w, h) {
+  const across = mode !== "TB";
+  const sides = new Map();
+  for (const c of links) {
+    const pts = edges[c.id];
+    if (!pts) continue;
+    const put = (id, end, next) => {
+      const n = nodes[id];
+      const far = across ? next.x > n.x + w / 2 : next.y > n.y + h / 2;
+      const key = `${id}|${far}`;
+      sides.set(key, [...(sides.get(key) || []), { n, far, pts, end, order: across ? next.y : next.x }]);
+    };
+    put(c.from, 0, pts[1]);
+    put(c.to, pts.length - 1, pts[pts.length - 2]);
+  }
+  for (const plugs of sides.values()) {
+    plugs.sort((a, b) => a.order - b.order);
+    const room = across ? h - 44 : w - 48;
+    const gap = Math.min(20, room / Math.max(1, plugs.length - 1));
+    plugs.forEach((p, i) => {
+      const shift = (i - (plugs.length - 1) / 2) * gap;
+      p.pts[p.end] = across
+        ? { x: p.n.x + (p.far ? w : 0), y: p.n.y + h / 2 + shift }
+        : { x: p.n.x + w / 2 + shift, y: p.n.y + (p.far ? h : 0) };
+    });
+  }
+}
+
+/** A cable through the route points. It leaves and enters modules straight, and hangs a little in between. */
 export function routePath(points, mode) {
-  if (!points.length) return "";
-  let d = `M${r(points[0].x)},${r(points[0].y)}`;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
-      b = points[i];
-    if (mode === "TB" || (mode === "clustered" && a.x === b.x)) {
-      const m = (a.y + b.y) / 2;
-      d += ` C${r(a.x)},${r(m)} ${r(b.x)},${r(m)} ${r(b.x)},${r(b.y)}`;
-    } else {
-      const m = (a.x + b.x) / 2;
-      d += ` C${r(m)},${r(a.y)} ${r(m)},${r(b.y)} ${r(b.x)},${r(b.y)}`;
-    }
+  if (points.length < 2) return "";
+  const across = mode !== "TB";
+  const last = points.length - 1;
+  const reach = Math.hypot(points[last].x - points[0].x, points[last].y - points[0].y);
+  const slack = Math.min(16, reach * 0.045);
+  const pts = points.map((p, i) => (across && i > 0 && i < last ? { x: p.x, y: p.y + slack } : p));
+  const pull = (a, b) => Math.min(90, Math.max(26, (across ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y)) * 0.55));
+  const lean = pts.map((p, i) => {
+    if (i > 0 && i < last) return { x: (pts[i + 1].x - pts[i - 1].x) / 6, y: (pts[i + 1].y - pts[i - 1].y) / 6 };
+    const [a, b] = i ? [pts[last - 1], p] : [p, pts[1]];
+    const sign = Math.sign(across ? b.x - a.x : b.y - a.y) || 1;
+    const amount = pull(a, b) * sign * (last === 1 ? 1 : 0.7);
+    return across ? { x: amount, y: 0 } : { x: 0, y: amount };
+  });
+  let d = `M${r(pts[0].x)},${r(pts[0].y)}`;
+  for (let i = 1; i <= last; i++) {
+    const a = pts[i - 1],
+      b = pts[i];
+    d += ` C${r(a.x + lean[i - 1].x)},${r(a.y + lean[i - 1].y)} ${r(b.x - lean[i].x)},${r(b.y - lean[i].y)} ${r(b.x)},${r(b.y)}`;
   }
   return d;
+}
+
+/** The same cable after one end was pulled out: it hangs from the end that is still plugged in. */
+export function hangingPath(points, mode, keepsEnd) {
+  const held = keepsEnd ? points[points.length - 1] : points[0];
+  const other = keepsEnd ? points[points.length - 2] : points[1];
+  const side = Math.sign(other.x - held.x) || 1;
+  const drop = points.map((_, i) => {
+    const t = i / (points.length - 1);
+    return { x: held.x + side * (18 + 16 * t) * Math.min(1, t * 3), y: held.y + 74 * t * t + 8 * t };
+  });
+  return routePath(keepsEnd ? drop.reverse() : drop, mode);
 }
 const r = n => Math.round(n * 10) / 10;
 
@@ -118,11 +162,11 @@ export const routeMiddle = points => {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 };
 
-/** Line conventions, as in the legend of an engineering drawing. */
+/** Cable colours. The stripe tells them apart without colour. */
 export const LINE_STYLE = {
-  http: { color: "--sheet-line", width: 1.6, label: "Request" },
-  database: { color: "--sheet-data", width: 1.6, label: "Reads or writes data" },
-  event: { color: "--sheet-line", dash: "7 5", width: 1.6, label: "Background event" },
-  auth: { color: "--sheet-line", dash: "2 4", width: 1.8, label: "Sign-in check" },
-  dataflow: { color: "--sheet-line", dash: "12 4 2 4", width: 1.4, label: "Data transfer" }
+  http: { color: "--c-request", label: "Request" },
+  database: { color: "--c-data", label: "Reads or writes data", stripe: "14 7" },
+  event: { color: "--c-event", label: "Background event", stripe: "5 7" },
+  auth: { color: "--c-auth", label: "Sign-in check", stripe: "2 9" },
+  dataflow: { color: "--c-flow", label: "Data transfer", stripe: "14 5 2 5" }
 };

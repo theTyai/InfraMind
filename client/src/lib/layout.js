@@ -1,14 +1,17 @@
 import dagre from "@dagrejs/dagre";
 
-export const ENTITY_W = 250;
+export const ENTITY_W = 268;
+export const MAX_FIELDS = 9;
+/** The card shows its first fields. The rest are counted on the last line. */
+export const entityHeight = c => 56 + Math.min(c.fields.length, MAX_FIELDS) * 27 + (c.fields.length > MAX_FIELDS ? 27 : 0) + 10;
 /** Layout for the ER diagram: dagre over collection references. */
 export function layoutCollections(bp) {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 30, ranksep: 90, marginx: 20, marginy: 20 });
+  g.setGraph({ rankdir: "LR", nodesep: 36, ranksep: 110, marginx: 20, marginy: 20 });
   g.setDefaultEdgeLabel(() => ({}));
   const heights = {};
   for (const c of bp.collections || []) {
-    const h = 40 + Math.min(c.fields.length, 14) * 24 + (c.fields.length > 14 ? 22 : 0);
+    const h = entityHeight(c);
     heights[c.id] = h;
     g.setNode(c.id, { width: ENTITY_W, height: h });
   }
@@ -22,9 +25,9 @@ export function layoutCollections(bp) {
   return out;
 }
 
-export const STATE_W = 148;
-export const STATE_H = 92;
-const LABEL_CHAR = 6.7;
+export const STATE_W = 156;
+export const STATE_H = 84;
+const LABEL_CHAR = 7.1;
 
 /** Layout for a flowchart of steps. Labels get their own space so they never sit on a step. */
 export function layoutFlow(states, transitions, labelOf = t => t.event) {
@@ -34,7 +37,7 @@ export function layoutFlow(states, transitions, labelOf = t => t.event) {
   for (const s of states) g.setNode(s.id, { width: STATE_W, height: STATE_H });
   const ids = new Set(states.map(s => s.id));
   transitions.forEach((t, i) => {
-    if (ids.has(t.from) && ids.has(t.to)) g.setEdge(t.from, t.to, { width: labelOf(t).length * LABEL_CHAR + 20, height: 26, labelpos: "c" }, String(i));
+    if (ids.has(t.from) && ids.has(t.to)) g.setEdge(t.from, t.to, { width: labelOf(t).length * LABEL_CHAR + 26, height: 30, labelpos: "c" }, String(i));
   });
   dagre.layout(g);
   const nodes = {};
