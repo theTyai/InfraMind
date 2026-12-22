@@ -8,7 +8,7 @@ InfraMind turns a plain-English application description into a **verified engine
 | --- | --- | --- |
 | `@inframind/engine` | `shared/` | Plain ESM JavaScript used by both server and client: the Blueprint v3 schema (zod), dependency graph, patch engine, compiler (6 suites, 37 rules), diff, impact analysis, exporters (OpenAPI 3.1, Mongoose, Mermaid, workflow definitions, MERN scaffold), contract-driven mock API, workflow simulator and four built-in demos. |
 | `@inframind/server` | `server/` | Express 5 + Mongoose 9 API: cookie auth, projects, immutable revisions, staged AI generation streamed over SSE, change requests, compiler endpoint. |
-| `@inframind/client` | `client/` | React 18 + Vite 6, plain JavaScript: landing, auth, dashboard, spec editor, a generation screen that draws the blueprint as it is found, and the workspace. Pictures, moving data and flowcharts live in `client/src/components/flow`. |
+| `@inframind/client` | `client/` | React 18 + Vite 6, plain JavaScript: landing, auth, dashboard, spec editor, a generation screen that draws the blueprint as it is found, and the workspace. Modules, cables, moving data and flowcharts live in `client/src/components/flow`. |
 
 ## Quick start
 
@@ -78,13 +78,21 @@ Every finished stage is saved. A failed or stopped run can be continued from the
 
 ## Pages in a project
 
-- **Overview**: the whole system on one sheet, what to do next, requirements, decisions, risks and roadmap.
+- **Overview**: the whole system with its health, what to do next, requirements, decisions, risks, recent versions and roadmap.
 - **System map, Data, API, Flows**: the design. "Follow a request" plays one request across the map, endpoints show their route and can be tried against an in-browser mock, and flows play as animated flowcharts.
 - **Checks**: 37 fixed rules in six groups, with suggested fixes you preview before applying, and a coverage view that says how much of the blueprint the rules can vouch for.
 - **Try a change**: describe a change (AI), pick items, or write JSON. Shows what breaks, which fields, data, requests, flows, screens and tests are involved, and draws the path between them, before anything is saved.
 - **Files and Versions**: generated files with a zip download, and the version history with compare and bring back.
 
 Shortcuts: `Ctrl/⌘ K` search, `Alt 1` to `Alt 9` pages, `Ctrl B` all items, `Esc` close details, `N` new blueprint (home).
+
+### Look and motion
+
+The interface is a patch bench: every part of a system is a graphite module, and coloured cables join them. A cable's colour and stripe say what travels through it (requests, data, events, sign-in, transfers), pink marks what you picked, and amber marks what a change reaches.
+
+- **Tokens** for colour, type, spacing and timing are in `client/src/styles/tokens.css`. Both themes are defined there.
+- **Drawings** use `SystemDrawing` in `components/Bench.jsx`, with `Module` and `Cable` from `components/flow`.
+- **Motion**: page content arrives with plain CSS, so it never waits for a script. Springs come from `components/Motion.jsx` (the `motion` library, loaded separately) and are kept for things people touch. Everything follows the reduced motion setting.
 
 ## Tests and builds
 
