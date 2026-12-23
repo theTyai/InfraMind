@@ -1,4 +1,4 @@
-import { parseBlueprint, compile, summarize, blueprintStats, contentHash, diffBlueprints, describeDiff } from "@inframind/engine";
+import { parseBlueprint, compile, summarize, blueprintStats, contentHash, diffBlueprints, describeDiff } from "@systemwright/engine";
 import { ChangeRequest, Project, Revision, User } from "../models/index.js";
 import { HttpError } from "../lib/http.js";
 

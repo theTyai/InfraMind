@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Play, XCircle, AlertTriangle, Info, CheckCircle2, CircleDashed, Wrench, Check, X } from "lucide-react";
-import { analyzeImpact, standings } from "@inframind/engine";
+import { analyzeImpact, standings } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { CompilerBadge } from "../../components/common";

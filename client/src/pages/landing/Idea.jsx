@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DEMOS } from "@inframind/engine/demos";
+import { DEMOS } from "@systemwright/engine/demos";
 import { Button } from "../../components/ui";
 import { markWords, sketchSystem } from "../../lib/sketch";
 import { useInView } from "../../lib/motion";

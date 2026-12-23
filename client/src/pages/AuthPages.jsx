@@ -107,7 +107,7 @@ export function SignIn() {
           Sign in
         </Button>
         <p className="muted" style={{ textAlign: "center" }}>
-          New to InfraMind? <Link to="/signup">Create an account</Link>
+          New to Systemwright? <Link to="/signup">Create an account</Link>
         </p>
         <p className="faint" style={{ textAlign: "center" }}>
           Just looking? <Link to="/demo/commerceflow">Open an example</Link>
@@ -136,7 +136,7 @@ export function SignUp() {
     setFormError(undefined);
     try {
       await signup(form.email.trim(), form.password, form.displayName.trim() || undefined);
-      toast("success", "Account created", "Welcome to InfraMind.");
+      toast("success", "Account created", "Welcome to Systemwright.");
       nav("/app", { replace: true });
     } catch (err) {
       const { message, fields } = fromApi(err);

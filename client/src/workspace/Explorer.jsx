@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, Copy, Crosshair, Eye, GitCompare } from "lucide-react";
-import { artifactName } from "@inframind/engine";
+import { artifactName } from "@systemwright/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { ITEM_LABEL } from "./Ref";
 import { TechIcon } from "../components/diagram/TechIcon";

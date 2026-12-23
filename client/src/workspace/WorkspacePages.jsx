@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Eye, Sparkles, AlertTriangle, ArrowLeft, Loader2, FileText, XCircle } from "lucide-react";
-import { getDemo } from "@inframind/engine/demos";
+import { getDemo } from "@systemwright/engine/demos";
 import { WorkspaceProvider, useWorkspace } from "./WorkspaceContext";
 import { ORDER, PAGES } from "./pages";
 import { WorkspaceShell } from "./WorkspaceShell";
@@ -74,7 +74,7 @@ export function DemoWorkspacePage() {
   const route = useRouteWorkspace();
   const demo = getDemo(slug);
   useEffect(() => {
-    if (demo) document.title = `${demo.blueprint.project.name}, InfraMind demo`;
+    if (demo) document.title = `${demo.blueprint.project.name}, Systemwright demo`;
   }, [demo]);
   if (!demo) {
     return (
@@ -130,7 +130,7 @@ export function ProjectWorkspacePage() {
     load();
   }, [load]);
   useEffect(() => {
-    if (state) document.title = `${state.project.name}, InfraMind`;
+    if (state) document.title = `${state.project.name}, Systemwright`;
   }, [state]);
   useEffect(() => {
     if (!v || !state?.revision || v === state.revision.version) {

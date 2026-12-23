@@ -71,7 +71,7 @@ export function toOpenApi(bp) {
       summary: ep.summary || undefined,
       description: ep.description || undefined,
       tags: [((bp.components || []).find(c => c.id === ep.component)?.name) || "default"],
-      "x-inframind-id": ep.id,
+      "x-systemwright-id": ep.id,
       parameters: [
         ...pathParams(ep.path).map(name => ({ name, in: "path", required: true, schema: { type: "string" } })),
         ...(ep.query || []).map(q => ({ name: q.name, in: "query", required: !!q.required, description: q.description || undefined, schema: { type: q.type === "number" || q.type === "integer" ? q.type : q.type === "boolean" ? "boolean" : "string" } }))

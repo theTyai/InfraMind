@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
-import { VIEW_LEVELS } from "@inframind/engine";
+import { VIEW_LEVELS } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { GROUPS, LEVEL_ICON, PAGES } from "../pages";
 import { LAYER_ONE, LayerIcon } from "../../components/diagram/LayerIcon";

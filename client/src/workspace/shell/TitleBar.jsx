@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Braces, Check, ChevronDown, Copy, Download, FileText, History, Moon, Package, PanelBottom, PanelRight, Sun } from "lucide-react";
-import { hldMarkdown, lldMarkdown } from "@inframind/engine";
+import { hldMarkdown, lldMarkdown } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Badge, Button, Dropdown, IconButton } from "../../components/ui";
 import { useAuth, useTheme, useToast } from "../../context/AppContext";

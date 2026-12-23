@@ -1,6 +1,6 @@
-# Render Blueprint for InfraMind API (@inframind/server + @inframind/engine)
+# Render Blueprint for Systemwright API (@systemwright/server + @systemwright/engine)
 # Deploy from the repository root (do NOT set Root Directory to "server"),
-# because @inframind/server depends on the local workspace package in shared/.
+# because @systemwright/server depends on the local workspace package in shared/.
 services:
   - type: web
     name: inframind-api

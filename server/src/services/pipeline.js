@@ -16,7 +16,7 @@
  */
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import { compile, redactSecrets, stampModules } from "@inframind/engine";
+import { compile, redactSecrets, stampModules } from "@systemwright/engine";
 import { config } from "../config.js";
 import { GenerationRun, Project } from "../models/index.js";
 import { HttpError } from "../lib/http.js";

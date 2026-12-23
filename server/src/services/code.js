@@ -8,7 +8,7 @@
  */
 import vm from "node:vm";
 import { z } from "zod";
-import { buildImplementation, checkFunction, functionIn, hasConflicts, replaceFunction, sourcesOf } from "@inframind/engine";
+import { buildImplementation, checkFunction, functionIn, hasConflicts, replaceFunction, sourcesOf } from "@systemwright/engine";
 import { chatJson } from "./ai/openrouter.js";
 import { quoted, SYSTEM } from "./ai/prompts.js";
 

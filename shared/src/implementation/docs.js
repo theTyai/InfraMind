@@ -56,7 +56,7 @@ export function buildDocs(made, { add }) {
   const keys = server.env.length > 0;
   add("README.md", [
     `# ${p.name}`, "", p.summary || "", "",
-    "InfraMind generated this project from a blueprint. The blueprint is the design, and this repository is one implementation of it. Change the code as you like: InfraMind keeps your changes apart from its own.", "",
+    "Systemwright generated this project from a blueprint. The blueprint is the design, and this repository is one implementation of it. Change the code as you like: Systemwright keeps your changes apart from its own.", "",
     "## Start it", "", "You need Node.js 20 or newer and MongoDB.", "",
     "```bash", "npm run setup", "cp server/.env.example server/.env", "npm run seed", "npm run dev:server", ...(client.pages.length ? ["npm run dev:client      # in a second terminal"] : []), "```", "",
     ...(client.pages.length ? ["The client opens at http://localhost:5173.", ""] : []),
@@ -101,6 +101,6 @@ export function buildDocs(made, { add }) {
 
 /** What was generated, from which version, so later changes can be told apart. */
 export const manifestFor = (impl, version) => json({
-  generator: "InfraMind", implementation: impl.hash, blueprint: impl.blueprint, blueprintVersion: version,
+  generator: "Systemwright", implementation: impl.hash, blueprint: impl.blueprint, blueprintVersion: version,
   files: Object.fromEntries(impl.files.map(f => [f.path, f.hash])), openDecisions: impl.decisions.map(d => d.id)
 });

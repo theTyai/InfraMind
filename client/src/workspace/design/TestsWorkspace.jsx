@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, CircleDashed, FlaskConical, PencilLine, XCircle } from "lucide-react";
-import { implementationCoverage, runScenario } from "@inframind/engine";
+import { implementationCoverage, runScenario } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Block, Links } from "./parts";

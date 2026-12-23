@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Shapes } from "lucide-react";
-import { classView, patternsOf, stackOf, toMermaidClass } from "@inframind/engine";
+import { classView, patternsOf, stackOf, toMermaidClass } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Block, Links, Says } from "./parts";
 import { Button, EmptyState } from "../../components/ui";

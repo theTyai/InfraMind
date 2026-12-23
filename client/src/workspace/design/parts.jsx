@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CircleDashed, FileCheck2, Lightbulb, Sigma, Sparkles } from "lucide-react";
-import { PROVENANCE, stampModules } from "@inframind/engine";
+import { PROVENANCE, stampModules } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Projects } from "../../lib/api";

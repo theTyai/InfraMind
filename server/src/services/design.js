@@ -7,7 +7,7 @@
  * for functions that already exist, and everything it writes is stored as
  * “recommended” together with the state of the design it was written from.
  */
-import { applyPatch, collectionOf, dataOps, designModules, endpointOf, outsideCalls, stampModules } from "@inframind/engine";
+import { applyPatch, collectionOf, dataOps, designModules, endpointOf, outsideCalls, stampModules } from "@systemwright/engine";
 import * as P from "./ai/prompts.js";
 
 const MAX_FUNCTIONS = 14;

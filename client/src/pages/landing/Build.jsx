@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, CircleCheck, FileCode2, Folder } from "lucide-react";
-import { applyEdits, buildImplementation, KIND_LABEL, recordedRun, standingOf, traceOf } from "@inframind/engine";
-import { DEMOS, RECORDED } from "@inframind/engine/demos";
+import { applyEdits, buildImplementation, KIND_LABEL, recordedRun, standingOf, traceOf } from "@systemwright/engine";
+import { DEMOS, RECORDED } from "@systemwright/engine/demos";
 import { highlight } from "../../lib/highlight";
 import { useInView } from "../../lib/motion";
 import { cx } from "../../lib/format";

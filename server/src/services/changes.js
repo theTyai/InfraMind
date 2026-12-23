@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { applyPatch, analyzeImpact, PatchError, redactSecrets, ARTIFACT_COLLECTIONS } from "@inframind/engine";
+import { applyPatch, analyzeImpact, PatchError, redactSecrets, ARTIFACT_COLLECTIONS } from "@systemwright/engine";
 import { chatJson, AiError } from "./ai/openrouter.js";
 import { quoted, SYSTEM } from "./ai/prompts.js";
 import { mergeOps, pickTargets, withBasis, writeDesign } from "./design.js";

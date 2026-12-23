@@ -69,7 +69,7 @@ function Output() {
   return (
     <pre className="output" tabIndex={0} aria-label="Compiler output">
       <span className="dim">
-        $ inframind compile {blueprint.project.name.toLowerCase().replace(/\W+/g, "-")}
+        $ systemwright compile {blueprint.project.name.toLowerCase().replace(/\W+/g, "-")}
         {headVersion ? ` --version ${viewingVersion ?? headVersion}` : ""}
       </span>
       {report.suites.map(s => (

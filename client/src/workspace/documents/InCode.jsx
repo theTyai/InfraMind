@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { CircleHelp, FlaskConical } from "lucide-react";
-import { KIND_LABEL, traceOf } from "@inframind/engine";
+import { KIND_LABEL, traceOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "../code/CodeContext";
 import { FileIcon } from "../code/FileIcon";

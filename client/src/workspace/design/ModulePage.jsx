@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRightLeft, Check, ChevronRight, Copy, FileCode2, GitCompare, Shapes, Sparkles, TriangleAlert } from "lucide-react";
-import { moduleDetail, requestLogic } from "@inframind/engine";
+import { moduleDetail, requestLogic } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Block, Jump, Links, Says, Source, hasRules, useDetail } from "./parts";

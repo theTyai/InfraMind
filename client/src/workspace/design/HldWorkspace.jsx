@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { PROVENANCE, buildHld, hldMarkdown, systemView, toMermaidER, toMermaidView } from "@inframind/engine";
+import { PROVENANCE, buildHld, hldMarkdown, systemView, toMermaidER, toMermaidView } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Links, Source } from "./parts";

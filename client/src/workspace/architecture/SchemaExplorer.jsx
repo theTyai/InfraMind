@@ -12,7 +12,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Database, KeyRound } from "lucide-react";
-import { toMermaidER } from "@inframind/engine";
+import { toMermaidER } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { CollectionMapping } from "../design/CollectionMapping";

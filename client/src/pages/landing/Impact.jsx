@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { analyzeImpact, buildImplementation, compareImplementations } from "@inframind/engine";
+import { analyzeImpact, buildImplementation, compareImplementations } from "@systemwright/engine";
 import { Button } from "../../components/ui";
 import { useInView } from "../../lib/motion";
 import { cx } from "../../lib/format";

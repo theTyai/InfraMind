@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { collectionMap } from "@inframind/engine";
+import { collectionMap } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Block, Links, Says } from "./parts";
 

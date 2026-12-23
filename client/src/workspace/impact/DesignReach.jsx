@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FileWarning } from "lucide-react";
-import { DOCUMENT_GROUPS } from "@inframind/engine";
+import { DOCUMENT_GROUPS } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { DocLink } from "../DocumentLinks";
 import { Badge } from "../../components/ui";

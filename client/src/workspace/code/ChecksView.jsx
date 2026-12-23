@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, FileUp, XCircle } from "lucide-react";
-import { checkImplementation, readVerification } from "@inframind/engine";
+import { checkImplementation, readVerification } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "./CodeContext";
 import { Standing, stateInfo } from "./Standing";
@@ -35,7 +35,7 @@ export function ChecksView() {
       const same = files.filter(f => record.files[f.path] === f.hash).length;
       toast(same ? "success" : "warning", "Run loaded", same ? `It describes ${same} of the ${files.length} files as they are here.` : "None of its files are the same as the ones here, so it proves nothing about them.");
     } catch (err) {
-      toast("error", "Could not read that file", err instanceof SyntaxError ? "Choose .inframind/verification.json from your project folder." : err.message);
+      toast("error", "Could not read that file", err instanceof SyntaxError ? "Choose .systemwright/verification.json from your project folder." : err.message);
     } finally {
       setBusy(false);
     }
@@ -100,7 +100,7 @@ export function ChecksView() {
         {run ? (
           <>
             <p>
-              {ownRun ? "Your run" : "InfraMind generated exactly this code, built it and ran its tests"} on {dateTime(run.at)} with Node {run.node.replace(/^v/, "")}. {plural(results("passed"), "test")} passed
+              {ownRun ? "Your run" : "Systemwright generated exactly this code, built it and ran its tests"} on {dateTime(run.at)} with Node {run.node.replace(/^v/, "")}. {plural(results("passed"), "test")} passed
               {results("failed") > 0 && `, ${results("failed")} failed`}
               {results("todo") > 0 && `, and ${results("todo")} are still to write`}. It used made-up answers from outside services, so it says nothing about your own keys or your own server.
             </p>
@@ -138,7 +138,7 @@ export function ChecksView() {
           </>
         ) : (
           <>
-            <p>Nobody has run this code yet, so InfraMind does not claim that it works. Download the project, run these commands, and load the file it writes: .inframind/verification.json.</p>
+            <p>Nobody has run this code yet, so Systemwright does not claim that it works. Download the project, run these commands, and load the file it writes: .systemwright/verification.json.</p>
             <CodeBlock title="In the project folder" lang="sh" code={"npm install\nnpm run verify"} />
           </>
         )}

@@ -23,7 +23,7 @@ import {
   designFiles,
   diffBlueprints,
   redactSecrets
-} from "@inframind/engine";
+} from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { ITEM_LABEL } from "../Ref";
 import { Badge, Button, CodeBlock, ConfirmDialog, EmptyState, IconButton, Spinner } from "../../components/ui";

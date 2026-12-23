@@ -51,7 +51,7 @@ export function mockRequest(bp, req) {
   const match = matchEndpoint(bp, req.method, req.path);
   const done = (status, body, endpointId = null) => ({
     status, body, endpointId, matched: !!endpointId,
-    headers: { "content-type": "application/json", "x-inframind-mock": "true" },
+    headers: { "content-type": "application/json", "x-systemwright-mock": "true" },
     latencyMs: Date.now() - started
   });
   if (!match) return done(404, { error: "No endpoint in this blueprint matches the request.", method: req.method, path: req.path });

@@ -6,7 +6,7 @@
  * reference against what actually exists. Anything that cannot be resolved is
  * dropped and reported in `notes` — never invented.
  */
-import { COMPONENT_KINDS, CONNECTION_KINDS, AUTH_LEVELS, parseBlueprint, redactSecrets } from "@inframind/engine";
+import { COMPONENT_KINDS, CONNECTION_KINDS, AUTH_LEVELS, parseBlueprint, redactSecrets } from "@systemwright/engine";
 
 export const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "item";
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { availableEvents, createSimulation, dispatch, transitionKey } from "@inframind/engine";
+import { availableEvents, createSimulation, dispatch, transitionKey } from "@systemwright/engine";
 
 /** A run worth watching: the first written test run, or the shortest way to a finish. */
 export function mainRun(wf) {

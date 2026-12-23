@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, FlaskConical } from "lucide-react";
-import { KIND_LABEL } from "@inframind/engine";
+import { KIND_LABEL } from "@systemwright/engine";
 import { FileIcon } from "./FileIcon";
 import { DiffText } from "./YourVersion";
 import { cx, plural } from "../../lib/format";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { DEMOS } from "@inframind/engine/demos";
+import { DEMOS } from "@systemwright/engine/demos";
 import { MethodBadge } from "../../components/ui";
 import { FlowChart } from "../../components/flow/FlowChart";
 import { cx } from "../../lib/format";

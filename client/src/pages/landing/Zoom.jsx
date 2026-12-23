@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { designModules, requestLogic } from "@inframind/engine";
+import { designModules, requestLogic } from "@systemwright/engine";
 import { TechIcon } from "../../components/diagram/TechIcon";
 import { Button } from "../../components/ui";
 import { useInView, useReducedMotion } from "../../lib/motion";

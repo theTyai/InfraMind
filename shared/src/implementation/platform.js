@@ -1003,9 +1003,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const manifest = JSON.parse(readFileSync(path.join(root, ".inframind/manifest.json"), "utf8"));
+export const manifest = JSON.parse(readFileSync(path.join(root, ".systemwright/manifest.json"), "utf8"));
 
-/** The same fingerprint InfraMind uses. */
+/** The same fingerprint Systemwright uses. */
 export function fingerprint(text) {
   const s = JSON.stringify(text);
   let a = 0x811c9dc5 | 0, b = 0xcbf29ce4 | 0;
@@ -1033,7 +1033,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   "tools/verify.mjs": `/**
  * Builds the client, starts the server code, runs the tests and writes what
- * really happened to .inframind/verification.json. InfraMind can read that file
+ * really happened to .systemwright/verification.json. Systemwright can read that file
  * to show which parts are tested. Only files that are unchanged since count.
  */
 import { spawnSync } from "node:child_process";
@@ -1069,11 +1069,11 @@ const report = {
   implementation: manifest.implementation, blueprintVersion: manifest.blueprintVersion, at: new Date().toISOString(), node: process.version,
   steps: steps.map(({ name, ok }) => ({ name, ok })), tests, files
 };
-mkdirSync(path.join(root, ".inframind"), { recursive: true });
-writeFileSync(path.join(root, ".inframind/verification.json"), \`\${JSON.stringify(report, null, 2)}\\n\`);
+mkdirSync(path.join(root, ".systemwright"), { recursive: true });
+writeFileSync(path.join(root, ".systemwright/verification.json"), \`\${JSON.stringify(report, null, 2)}\\n\`);
 const count = (r) => tests.filter(t => t.result === r).length;
 console.log(\`\\n\${count("passed")} tests passed, \${count("failed")} failed, \${count("todo")} still to write. \${states().filter(s => s.state === "edited").length} files were edited since they were generated.\`);
-console.log("Saved to .inframind/verification.json");
+console.log("Saved to .systemwright/verification.json");
 process.exit(steps.every(s => s.ok) ? 0 : 1);
 `
 };

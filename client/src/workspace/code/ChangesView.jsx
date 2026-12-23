@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, History } from "lucide-react";
-import { buildImplementation, compareImplementations } from "@inframind/engine";
+import { buildImplementation, compareImplementations } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "./CodeContext";
 import { CodeChanges } from "./CodeChanges";

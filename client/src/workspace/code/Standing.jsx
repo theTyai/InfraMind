@@ -1,5 +1,5 @@
 import { CheckCheck, CircleDashed, CircleHelp, KeyRound, PackageCheck, PencilLine, RefreshCw, XCircle } from "lucide-react";
-import { FILE_STATES } from "@inframind/engine";
+import { FILE_STATES } from "@systemwright/engine";
 import { cx } from "../../lib/format";
 
 const ICON = { generated: CircleDashed, built: PackageCheck, tested: CheckCheck, failing: XCircle, decision: CircleHelp, config: KeyRound, edited: PencilLine, behind: RefreshCw, kept: PencilLine };

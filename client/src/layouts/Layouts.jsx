@@ -24,7 +24,7 @@ import { useCommandPalette } from "../components/CommandPalette";
 import { cx } from "../lib/format";
 import { SystemDrawing } from "../components/Bench";
 import { Mark, Marks } from "../components/Motion";
-import { DEMOS } from "@inframind/engine/demos";
+import { DEMOS } from "@systemwright/engine/demos";
 
 const DEMO = DEMOS[1].blueprint;
 
@@ -110,11 +110,11 @@ function Footer() {
         <svg viewBox="0 0 1200 176" preserveAspectRatio="xMidYMax meet">
           <path className="footer-wire" pathLength="1" d="M-20 40C180 210 330 -40 560 84S960 210 1220 30" />
           <text x="600" y="172" textAnchor="middle" textLength="1160" lengthAdjust="spacingAndGlyphs">
-            InfraMind
+            Systemwright
           </text>
         </svg>
       </div>
-      <div className="container footer-end">© {new Date().getFullYear()} InfraMind</div>
+      <div className="container footer-end">© {new Date().getFullYear()} Systemwright</div>
     </footer>
   );
 }

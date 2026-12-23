@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Workflow as WorkflowIcon, RotateCcw, Play, CheckCircle2, XCircle, AlertTriangle, Undo2 } from "lucide-react";
-import { availableEvents, runScenario, analyzeWorkflow, transitionKey, toMermaidState } from "@inframind/engine";
+import { availableEvents, runScenario, analyzeWorkflow, transitionKey, toMermaidState } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Button, EmptyState, IconButton } from "../../components/ui";
 import { FlowChart, humanise } from "../../components/flow/FlowChart";

@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { DEMOS } from "../src/demos/index.js";
 import { buildImplementation, projectFiles } from "../src/implementation/index.js";
 
-const target = process.argv[2] || mkdtempSync(path.join(tmpdir(), "inframind-"));
+const target = process.argv[2] || mkdtempSync(path.join(tmpdir(), "systemwright-"));
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/demos/verification.js");
 const run = (command, args, cwd, quiet) => spawnSync(command, args, { cwd, stdio: quiet ? "ignore" : "inherit", shell: process.platform === "win32" }).status === 0;
 
@@ -29,7 +29,7 @@ for (const demo of DEMOS) {
   console.log(`\n${demo.slug}`);
   if (!existsSync(path.join(root, "server/node_modules")) && !run("npm", ["run", "setup"], root, true)) throw new Error("The packages could not be installed.");
   run("node", ["tools/verify.mjs"], root);
-  const { implementation, at, node, steps, tests } = JSON.parse(readFileSync(path.join(root, ".inframind/verification.json"), "utf8"));
+  const { implementation, at, node, steps, tests } = JSON.parse(readFileSync(path.join(root, ".systemwright/verification.json"), "utf8"));
   record[demo.slug] = { implementation, at, node, steps, tests: tests.map(t => [t.part, t.name, t.result]) };
 }
 writeFileSync(out, `/** Recorded runs of the demo projects. Written by shared/tools/verify-demos.mjs, not by hand. */\nexport const RECORDED = ${JSON.stringify(record)};\n`);

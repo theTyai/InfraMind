@@ -5,14 +5,14 @@
  * (case, missing arrays); strict validation happens after assembly.
  */
 import { z } from "zod";
-import { redactSecrets } from "@inframind/engine";
+import { redactSecrets } from "@systemwright/engine";
 
 const str = (d = "") => z.preprocess(v => (v == null ? d : typeof v === "string" ? v : JSON.stringify(v)), z.string());
 const strArr = z.preprocess(v => (Array.isArray(v) ? v.map(x => (typeof x === "string" ? x : x?.name || x?.text || JSON.stringify(x))) : v == null ? [] : [String(v)]), z.array(z.string()));
 const bool = z.preprocess(v => v === true || v === "true" || v === "yes", z.boolean());
 const lower = (d) => z.preprocess(v => (typeof v === "string" ? v.trim().toLowerCase().replace(/[\s-]+/g, "_") : d), z.string());
 
-export const SYSTEM = `You are InfraMind, a principal software architect. You turn product requirements into precise, buildable system designs for any domain.
+export const SYSTEM = `You are Systemwright, a principal software architect. You turn product requirements into precise, buildable system designs for any domain.
 Rules:
 - Tailor everything to the specification; never pad with generic filler. Small apps get small designs.
 - Default stack is MongoDB + Mongoose, Express, React, Node.js unless the specification asks otherwise.

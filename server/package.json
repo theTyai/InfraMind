@@ -1,5 +1,5 @@
 {
-  "name": "@inframind/server",
+  "name": "@systemwright/server",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "start": "node src/index.js"
   },
   "dependencies": {
-    "@inframind/engine": "2.0.0",
+    "@systemwright/engine": "2.0.0",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

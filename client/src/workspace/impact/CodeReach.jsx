@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { PencilLine } from "lucide-react";
-import { buildImplementation, compareImplementations, contentHash, merge3 } from "@inframind/engine";
+import { buildImplementation, compareImplementations, contentHash, merge3 } from "@systemwright/engine";
 import { useCode } from "../code/CodeContext";
 import { CodeChanges } from "../code/CodeChanges";
 import { plural } from "../../lib/format";

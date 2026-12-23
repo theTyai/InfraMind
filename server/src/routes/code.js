@@ -1,7 +1,7 @@
 /** A project's code: what the developer changed, and what a recorded run said. */
 import { Router } from "express";
 import { z } from "zod";
-import { buildImplementation, contentHash, findSecrets, functionIn, readVerification } from "@inframind/engine";
+import { buildImplementation, contentHash, findSecrets, functionIn, readVerification } from "@systemwright/engine";
 import { config } from "../config.js";
 import { CodeEdit, CodeRun, Revision } from "../models/index.js";
 import { HttpError, conflict, notFound, parse } from "../lib/http.js";

@@ -12,7 +12,7 @@ async function main() {
     process.exit(1);
   }
   const server = createApp().listen(config.PORT, () => {
-    console.log(`InfraMind API listening on http://localhost:${config.PORT}`);
+    console.log(`Systemwright API listening on http://localhost:${config.PORT}`);
     if (!config.aiConfigured) console.warn("[ai] OPENROUTER_API_KEY is not set: generation and AI change requests are disabled. Templates, import and all deterministic features still work.");
   });
   // Continue blueprints that were being drawn when a server stopped.

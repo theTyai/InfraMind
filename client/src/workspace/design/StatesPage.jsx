@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { AlertTriangle, ArrowRightLeft, CheckCircle2, CircleDot, Flag, Play, XCircle } from "lucide-react";
-import { analyzeWorkflow, statefulRecords, toMermaidState } from "@inframind/engine";
+import { analyzeWorkflow, statefulRecords, toMermaidState } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Block, Jump, Source } from "./parts";

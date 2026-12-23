@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DOCUMENT_GROUPS, designDocuments } from "@inframind/engine";
+import { DOCUMENT_GROUPS, designDocuments } from "@systemwright/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { PAGES } from "./pages";
 

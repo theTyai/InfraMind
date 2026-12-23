@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Copy, Download, Files, PencilLine } from "lucide-react";
-import { KIND_LABEL, sourcesOf } from "@inframind/engine";
+import { KIND_LABEL, sourcesOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "./CodeContext";
 import { FileIcon } from "./FileIcon";

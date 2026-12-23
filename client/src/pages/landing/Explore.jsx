@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { designModules } from "@inframind/engine";
-import { DEMOS } from "@inframind/engine/demos";
+import { designModules } from "@systemwright/engine";
+import { DEMOS } from "@systemwright/engine/demos";
 import { useEvery, useInView } from "../../lib/motion";
 import { MethodBadge } from "../../components/ui";
 import { Plan } from "./Plan";

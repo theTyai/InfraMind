@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Eye, List, Menu, PanelBottom, Play, Search } from "lucide-react";
-import { HLD_SECTIONS, VIEW_LEVELS, toOpenApi } from "@inframind/engine";
+import { HLD_SECTIONS, VIEW_LEVELS, toOpenApi } from "@systemwright/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { ORDER, PAGES } from "./pages";
 import { Explorer } from "./Explorer";

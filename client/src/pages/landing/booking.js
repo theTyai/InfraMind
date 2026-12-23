@@ -3,7 +3,7 @@
  * every module, file, function and effect shown on the page is worked out from
  * it by the engine, in the visitor's browser.
  */
-import { applyPatch, parseBlueprint } from "@inframind/engine";
+import { applyPatch, parseBlueprint } from "@systemwright/engine";
 
 const f = (name, type, more = {}) => ({ name, type, ...more });
 const answer = (status, description, body) => ({ status, description, ...(body ? { body } : {}) });

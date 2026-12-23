@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { redactSecrets } from "@inframind/engine";
+import { redactSecrets } from "@systemwright/engine";
 
 export class HttpError extends Error {
   constructor(status, message, details) {

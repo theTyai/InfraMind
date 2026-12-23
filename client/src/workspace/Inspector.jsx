@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { X, AlertTriangle, XCircle, Info, KeyRound, Link2, Lock, Repeat, Gauge, GitCompare } from "lucide-react";
-import { itemStanding, neighbourhood } from "@inframind/engine";
+import { itemStanding, neighbourhood } from "@systemwright/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { Ref, ITEM_LABEL } from "./Ref";
 import { Links, Source } from "./design/parts";

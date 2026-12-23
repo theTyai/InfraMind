@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FlaskConical, FunctionSquare, Spline } from "lucide-react";
-import { KIND_LABEL, traceOf } from "@inframind/engine";
+import { KIND_LABEL, traceOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { ITEM_LABEL } from "../Ref";
 import { PAGES } from "../pages";

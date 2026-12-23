@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef } from "react";
-import { playOrder } from "@inframind/engine";
+import { playOrder } from "@systemwright/engine";
 import { Packet } from "../flow/Packet";
 import { TechIcon } from "./TechIcon";
 import { toneOf } from "./SystemDiagram";

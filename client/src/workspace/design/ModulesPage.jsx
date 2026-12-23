@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Boxes, Sparkles } from "lucide-react";
-import { lldMarkdown, stackOf } from "@inframind/engine";
+import { lldMarkdown, stackOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Button, EmptyState, SearchInput } from "../../components/ui";
 import { LAYER_ONE, LayerIcon } from "../../components/diagram/LayerIcon";

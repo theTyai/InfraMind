@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowRightLeft, Braces, Play, Spline, Square, X } from "lucide-react";
-import { endpointTrace, flowSequence, playOrder, requestSequence, toMermaidSequence, traceOf } from "@inframind/engine";
+import { endpointTrace, flowSequence, playOrder, requestSequence, toMermaidSequence, traceOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Block, Jump, Links, Source } from "./parts";

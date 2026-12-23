@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Sparkles, Check, X, Plus, Minus, PencilLine, ShieldAlert, History, Info, ChevronDown } from "lucide-react";
-import { analyzeImpact, applyPatch, artifactName, blastRadius } from "@inframind/engine";
+import { analyzeImpact, applyPatch, artifactName, blastRadius } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref, ITEM_LABEL } from "../Ref";
 import { ImpactMap, Consequences } from "./ImpactMap";

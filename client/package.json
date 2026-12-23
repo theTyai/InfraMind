@@ -1,5 +1,5 @@
 {
-  "name": "@inframind/client",
+  "name": "@systemwright/client",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^1.1.4",
-    "@inframind/engine": "2.0.0",
+    "@systemwright/engine": "2.0.0",
     "@xyflow/react": "^12.4.4",
     "fflate": "^0.8.2",
     "lucide-react": "^0.468.0",

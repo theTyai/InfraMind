@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, Braces, Send, Lock, Repeat, Gauge } from "lucide-react";
-import { HTTP_METHODS, curlFor, examplePayload, mockRequest, pathParams, requestLogic, toOpenApi } from "@inframind/engine";
+import { HTTP_METHODS, curlFor, examplePayload, mockRequest, pathParams, requestLogic, toOpenApi } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { Implementation } from "../design/SequencesPage";
@@ -249,7 +249,7 @@ function EndpointDetail({ ep }) {
 
 /** The OpenAPI document cut down to one request, still valid on its own. */
 function partOf(spec, ep) {
-  const path = Object.keys(spec.paths).find(p => spec.paths[p][ep.method.toLowerCase()]?.["x-inframind-id"] === ep.id);
+  const path = Object.keys(spec.paths).find(p => spec.paths[p][ep.method.toLowerCase()]?.["x-systemwright-id"] === ep.id);
   return path ? { ...spec, paths: { [path]: { [ep.method.toLowerCase()]: spec.paths[path][ep.method.toLowerCase()] } } } : spec;
 }
 

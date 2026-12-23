@@ -91,7 +91,7 @@ export function buildImplementation(bp) {
   return result;
 }
 /** The files of a project folder, with your own changes in place and the record of what was generated. */
-export const projectFiles = (impl, files = impl.files, version = null) => [...files.map(f => ({ path: f.path, content: f.content })), { path: ".inframind/manifest.json", content: manifestFor(impl, version) }].sort((a, b) => a.path.localeCompare(b.path));
+export const projectFiles = (impl, files = impl.files, version = null) => [...files.map(f => ({ path: f.path, content: f.content })), { path: ".systemwright/manifest.json", content: manifestFor(impl, version) }].sort((a, b) => a.path.localeCompare(b.path));
 /** Path and text only, for downloads. */
 export const toScaffold = (bp) => projectFiles(buildImplementation(bp));
 export * from "./functions.js";

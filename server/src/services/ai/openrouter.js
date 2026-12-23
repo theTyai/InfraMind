@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { redactSecrets } from "@inframind/engine";
+import { redactSecrets } from "@systemwright/engine";
 import { config } from "../../config.js";
 
 export class AiError extends Error {
@@ -45,7 +45,7 @@ async function request({ model, messages, jsonMode, signal, maxTokens }) {
         Authorization: `Bearer ${config.OPENROUTER_API_KEY}`,
         "Content-Type": "application/json",
         "HTTP-Referer": config.APP_URL,
-        "X-Title": "InfraMind"
+        "X-Title": "Systemwright"
       },
       body: JSON.stringify(body),
       signal: combined

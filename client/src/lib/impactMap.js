@@ -1,4 +1,4 @@
-import { reachableFrom } from "@inframind/engine";
+import { reachableFrom } from "@systemwright/engine";
 
 export const MAP = { width: 150, height: 34, gap: 10, column: 186, top: 34, limit: 7 };
 

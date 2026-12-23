@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { lineDiff, merge3 } from "@inframind/engine";
+import { lineDiff, merge3 } from "@systemwright/engine";
 import { useCode } from "./CodeContext";
 import { Button, ConfirmDialog, Segmented } from "../../components/ui";
 import { useToast } from "../../context/AppContext";

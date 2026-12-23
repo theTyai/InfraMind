@@ -4,7 +4,7 @@
  * the part it belongs to. The view is a real orthographic projection, so it can
  * be turned without anything being redrawn.
  */
-import { buildImplementation, designModules } from "@inframind/engine";
+import { buildImplementation, designModules } from "@systemwright/engine";
 import { BOOKING } from "./booking";
 
 export const PART = { w: 176, h: 62 };

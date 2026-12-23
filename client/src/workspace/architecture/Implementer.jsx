@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { traceOf } from "@inframind/engine";
+import { traceOf } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "../code/CodeContext";
 import { FileLink } from "../documents/InCode";

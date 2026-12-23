@@ -1,8 +1,8 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
-import { safeParseBlueprint, analyzeImpact, applyPatch, PatchError, compile, mockRequest } from "@inframind/engine";
-import { getDemo } from "@inframind/engine/demos";
+import { safeParseBlueprint, analyzeImpact, applyPatch, PatchError, compile, mockRequest } from "@systemwright/engine";
+import { getDemo } from "@systemwright/engine/demos";
 import { config } from "../config.js";
 import { Project, Revision, GenerationRun, ChangeRequest, CodeEdit, CodeRun } from "../models/index.js";
 import { HttpError, parse, assertObjectId, notFound } from "../lib/http.js";
@@ -100,7 +100,7 @@ router.post("/from-template", idempotent, async (req, res) => {
 router.post("/import", idempotent, async (req, res) => {
   const body = parse(z.object({ blueprint: z.unknown(), name: z.string().trim().max(120).optional() }), req.body);
   const r = safeParseBlueprint(body.blueprint);
-  if (!r.success) throw new HttpError(400, "That file is not a valid InfraMind blueprint.", { blueprint: r.error.issues.slice(0, 5).map(i => `${i.path.join(".")}: ${i.message}`) });
+  if (!r.success) throw new HttpError(400, "That file is not a valid Systemwright blueprint.", { blueprint: r.error.issues.slice(0, 5).map(i => `${i.path.join(".")}: ${i.message}`) });
   const bp = r.data;
   if (body.name) bp.project.name = body.name;
   const project = await Project.create({ owner: req.userId, name: bp.project.name.slice(0, 120), description: (bp.project.summary || "").slice(0, 600) });
@@ -439,7 +439,7 @@ router.all("/:id/mock/*path", async (req, res) => {
     role: req.get("x-mock-role") || undefined,
     forceStatus: req.get("x-mock-status") ? Number(req.get("x-mock-status")) : undefined
   });
-  res.set(out.headers).set("x-inframind-endpoint", out.endpointId || "none").status(out.status);
+  res.set(out.headers).set("x-systemwright-endpoint", out.endpointId || "none").status(out.status);
   return out.body == null ? res.end() : res.json(out.body);
 });
 

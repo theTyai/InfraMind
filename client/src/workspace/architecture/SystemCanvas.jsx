@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Controls, EdgeLabelRenderer, Handle, MiniMap, Panel, Position, applyNodeChanges, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Activity, Boxes, Code2, Copy, Download, FileCode2, Image as ImageIcon, LogIn, Maximize2, Minimize2, RotateCcw, Tags, X } from "lucide-react";
-import { VIEW_LEVELS, systemView, toMermaidView } from "@inframind/engine";
+import { VIEW_LEVELS, systemView, toMermaidView } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { LEVEL_ICON } from "../pages";
 import { SystemCard, SystemDiagram, toneOf } from "../../components/diagram/SystemDiagram";

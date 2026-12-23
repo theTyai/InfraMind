@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { compile, buildGraph, blueprintStats, designModules, withModules } from "@inframind/engine";
+import { compile, buildGraph, blueprintStats, designModules, withModules } from "@systemwright/engine";
 import { PAGES, pageOf } from "./pages";
 
 const DEFAULT_PANELS = { explorer: true, explorerW: 268, inspectorW: 348, inspector: true, bottom: null, bottomH: 220, side: "pages" };

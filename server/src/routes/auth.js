@@ -35,7 +35,7 @@ router.post("/signup", limiter, async (req, res) => {
     passwordHash: await User.hashPassword(body.password)
   });
   await startSession(res, user, req.get("user-agent"));
-  logActivity(user._id, "account.created", "Created your InfraMind account");
+  logActivity(user._id, "account.created", "Created your Systemwright account");
   res.status(201).json({ user: user.toSafe() });
 });
 

@@ -1,5 +1,5 @@
 import { Download, FolderDown, PencilLine } from "lucide-react";
-import { projectFiles } from "@inframind/engine";
+import { projectFiles } from "@systemwright/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { useCode } from "./CodeContext";
 import { FilesView } from "./FilesView";

@@ -1,4 +1,4 @@
-name: InfraMind CI
+name: Systemwright CI
 
 on:
   push:

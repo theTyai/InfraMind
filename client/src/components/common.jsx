@@ -25,14 +25,14 @@ import { setMotionPaused, useMotionPaused, useReducedMotion } from "../lib/motio
 
 export function Logo({ to = "/", compact }) {
   return (
-    <Link to={to} className="logo" aria-label="InfraMind home">
+    <Link to={to} className="logo" aria-label="Systemwright home">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden>
         <rect width="32" height="32" rx="6" fill="var(--surface-2)" />
         <path className="logo-wire" d="M8 9.5v5c0 6.5 16 1 16 8" fill="none" stroke="var(--signal)" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="8" cy="9" r="3.4" fill="var(--text)" />
         <circle cx="24" cy="23" r="3.4" fill="var(--text)" />
       </svg>
-      {!compact && <span>InfraMind</span>}
+      {!compact && <span>Systemwright</span>}
     </Link>
   );
 }
