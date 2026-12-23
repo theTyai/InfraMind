@@ -519,6 +519,11 @@ export function Meter({ value, tone, label }) {
 const point = (deg, r) => [80 + r * Math.sin((deg * Math.PI) / 180), 82 - r * Math.cos((deg * Math.PI) / 180)].map(n => n.toFixed(1)).join(" ");
 const arc = (from, to, r) => `M${point(from, r)} A${r} ${r} 0 0 1 ${point(to, r)}`;
 const SWEEP = 62; // degrees either side of straight up
+const ZONES = [
+  [-SWEEP, 13, "--alarm"],
+  [13, 45, "--amber"],
+  [45, SWEEP + 4, "--good"] // the 4 is the gap left after each zone
+];
 
 /** The share of checks that pass, as a needle on a dial. */
 export function Dial({ value, width = 190, label }) {
@@ -526,16 +531,16 @@ export function Dial({ value, width = 190, label }) {
   return (
     <div className="dial" style={{ width }} role="img" aria-label={label || `${value}% of checks pass`}>
       <svg viewBox="4 6 152 86">
-        <path className="arc" d={arc(-SWEEP, 12, 66)} stroke="var(--alarm)" />
-        <path className="arc" d={arc(14, 44, 66)} stroke="var(--amber)" />
-        <path className="arc" d={arc(46, SWEEP, 66)} stroke="var(--good)" />
+        {ZONES.map(([from, to, tone]) => (
+          <path key={tone} className={cx("arc", angle >= from && angle < to && "on")} d={arc(from, to - 4, 66)} style={{ "--tone": `var(${tone})` }} />
+        ))}
         {Array.from({ length: 11 }, (_, i) => -SWEEP + (i * SWEEP * 2) / 10).map(a => (
           <path key={a} className="tick" d={`M${point(a, 57)}L${point(a, 51)}`} />
         ))}
         <g className="needle" style={{ transform: `rotate(${angle}deg)`, transformOrigin: "80px 82px" }}>
           <path d="M80 82V24" />
         </g>
-        <circle className="hub" cx="80" cy="82" r="7" />
+        <circle className="hub" cx="80" cy="82" r="4.5" />
       </svg>
     </div>
   );

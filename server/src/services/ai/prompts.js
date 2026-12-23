@@ -174,3 +174,28 @@ Model 2-5 key business workflows as state machines, and acceptance tests.
 - scenarios: event sequences from the initial state with the expected final state id.
 - tests: kind is unit, integration, e2e, contract, load or security; covers lists REQ/EP/WF IDs. Cover every functional requirement.
 Return JSON: {"workflows":[{"name":"","description":"","actor":"ACT-1","initial":"state_id","states":[{"id":"","name":"","terminal":false,"failure":false}],"transitions":[{"from":"","to":"","event":"","guard":"","action":"","endpoint":"EP-1"}],"scenarios":[{"name":"","events":[""],"expect":"state_id"}],"requirements":["REQ-1"]}],"tests":[{"name":"","kind":"integration","covers":["REQ-1","EP-2"],"steps":[""]}]}`;
+
+// ─── Stage 7: implementation design ─────────────────────────────────────────
+export const DesignSchema = z.object({
+  modules: z.array(z.object({
+    id: str(), responsibility: str(), rules: strArr.default([]),
+    patterns: z.preprocess(v => (Array.isArray(v) ? v.map(p => (typeof p === "string" ? { name: p } : p)) : []), z.array(z.object({ name: str(), why: str() }))),
+    functions: z.array(z.object({
+      endpoint: str(), preconditions: strArr.default([]), steps: strArr.default([]), postconditions: strArr.default([]), edgeCases: strArr.default([]),
+      concurrency: str(), transaction: str(), rollback: str()
+    })).default([])
+  })).min(1)
+});
+export const designPrompt = (ctx) => `Write the implementation detail for these functions of an existing design.
+
+${ctx}
+
+The modules, functions, collections and answers are fixed. Do not add, rename or remove any. Write what a developer cannot read from them:
+- responsibility: one sentence on what the module is the only place for. rules: business rules it must keep, 1-5 per module.
+- steps: what the function does, in order, 3-8 short sentences that name the real collections, fields and services.
+- edgeCases: situations that go wrong in practice. Leave out what the answers already say.
+- concurrency: what happens when two of these requests arrive together, and which index, condition or key decides.
+- transaction: which writes belong together, or why none is needed. rollback: how work outside the database is undone.
+- patterns: only patterns these functions really use, each with the reason. Leave the list empty if there are none.
+- Leave a field empty when there is nothing specific to say. Never invent numbers, limits or services.
+Return JSON: {"modules":[{"id":"MOD-...","responsibility":"","rules":[""],"patterns":[{"name":"","why":""}],"functions":[{"endpoint":"EP-1","preconditions":[""],"steps":[""],"postconditions":[""],"edgeCases":[""],"concurrency":"","transaction":"","rollback":""}]}]}`;

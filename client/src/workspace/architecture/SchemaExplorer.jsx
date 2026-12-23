@@ -12,15 +12,19 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Database, KeyRound } from "lucide-react";
-import { toMongooseModel, toMermaidER } from "@inframind/engine";
+import { toMermaidER } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
-import { Badge, CodeBlock, EmptyState, MethodBadge, SearchInput, Segmented } from "../../components/ui";
+import { CollectionMapping } from "../design/CollectionMapping";
+import { Badge, EmptyState, SearchInput, Segmented } from "../../components/ui";
 import { layoutCollections, ENTITY_W, MAX_FIELDS } from "../../lib/layout";
 import { Cable } from "../../components/flow/Cable";
+import { useReducedMotion } from "../../lib/motion";
 import { Traffic } from "../../components/flow/Packet";
 import { cx, plural } from "../../lib/format";
 import { fuzzyScore } from "../../lib/fuzzy";
+import { usePaper } from "../documents/paper";
+import { InCode, useImplementation } from "../documents/InCode";
 
 /** How far down the card a field's socket sits. Fields past the shown ones share the last line. */
 const HEAD = 56;
@@ -64,7 +68,7 @@ const LinkEdge = memo(function LinkEdge({ sourceX, sourceY, targetX, targetY, da
   ];
   return (
     <>
-      <Cable d={path} points={points} kind="database" state={data.state} index={data.order}>
+      <Cable d={path} points={points} kind="database" state={data.state} index={data.order} at={data.at}>
         {data.state === "on" && <Traffic d={path} points={points} />}
       </Cable>
       {data.state === "on" && (
@@ -83,6 +87,7 @@ const edgeTypes = { link: LinkEdge };
 function ErDiagram() {
   const { blueprint: bp, selection, select, focus, hover, setHover } = useWorkspace();
   const rf = useReactFlow();
+  const reduced = useReducedMotion();
   const pos = useMemo(() => layoutCollections(bp), [bp]);
   const active = hover || selection;
   const related = useMemo(() => {
@@ -109,9 +114,10 @@ function ErDiagram() {
         })),
     [bp, pos, active, related]
   );
-  const edges = useMemo(
-    () =>
-      bp.collections.flatMap(c =>
+  // The links light up one after another.
+  const edges = useMemo(() => {
+    let at = 0;
+    return bp.collections.flatMap(c =>
         c.fields
           .filter(f => f.ref && pos[f.ref] && f.ref !== c.id)
           .map((f, order) => ({
@@ -120,11 +126,10 @@ function ErDiagram() {
             source: f.ref,
             target: c.id,
             targetHandle: f.name,
-            data: { label: `${c.name}.${f.name}`, order, state: !related ? "" : c.id === active || f.ref === active ? "on" : "off" }
+            data: { label: `${c.name}.${f.name}`, order, at: at++ * 0.35, state: !related ? "" : c.id === active || f.ref === active ? "on" : "off" }
           }))
-      ),
-    [bp, pos, related, active]
-  );
+      );
+  }, [bp, pos, related, active]);
   useEffect(() => {
     if (!focus || !pos[focus.id]) return;
     const p = pos[focus.id];
@@ -133,7 +138,7 @@ function ErDiagram() {
   if (!bp.collections.length)
     return <EmptyState icon={<Database />} title="No collections" body="This blueprint does not model any data yet." />;
   return (
-    <div className="canvas-wrap bench-ground">
+    <div className={cx("canvas-wrap bench-ground", !related && !reduced && "live")} style={{ "--cycle": `${Math.max(5, edges.length * 0.35 + 2)}s` }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -151,7 +156,7 @@ function ErDiagram() {
         elementsSelectable={false}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={28} size={2.6} color="var(--bench-dot)" />
+        <Background gap={24} size={1.6} color="var(--bench-dot)" />
         <Controls position="bottom-right" showInteractive={false} />
       </ReactFlow>
       <div className="legend">
@@ -174,7 +179,6 @@ function CollectionsList() {
   const [q, setQ] = useState("");
   const current = bp.collections.find(c => c.id === selection) || bp.collections[0];
   const list = bp.collections.filter(c => !q.trim() || fuzzyScore(q, `${c.id} ${c.name} ${c.fields.map(f => f.name).join(" ")}`) > 0);
-  const usedBy = current ? bp.endpoints.filter(e => e.collections.includes(current.id)) : [];
   const referencedBy = current ? bp.collections.filter(c => c.fields.some(f => f.ref === current.id)) : [];
   if (!current) return <EmptyState icon={<Database />} title="No collections" />;
   return (
@@ -276,26 +280,6 @@ function CollectionsList() {
         <div className="ov-grid">
           <div className="card">
             <div className="card-header">
-              <div className="card-title">Used by these endpoints</div>
-              <span className="muted">{usedBy.length}</span>
-            </div>
-            <div className="ov-list">
-              {usedBy.length === 0 ? (
-                <div className="muted card-pad">
-                  No endpoint touches this collection.
-                </div>
-              ) : (
-                usedBy.map(e => (
-                  <button key={e.id} className="ov-list-row" onClick={() => select(e.id, { navigate: true })}>
-                    <MethodBadge method={e.method} />
-                    <span className="mono truncate grow">{e.path}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-header">
               <div className="card-title">Linked from</div>
               <span className="muted">{referencedBy.length}</span>
             </div>
@@ -321,15 +305,27 @@ function CollectionsList() {
             </div>
           </div>
         </div>
-        <CodeBlock title={`models/${current.name}.js (Mongoose)`} lang="js" code={toMongooseModel(current, bp)} maxHeight={420} />
+        <CollectionMapping collection={current} />
+        <InCode id={current.id} />
       </div>
     </div>
   );
 }
 
 export default function SchemaExplorer() {
-  const { blueprint } = useWorkspace();
-  const [view, setView] = useState(() => localStorage.getItem("im-schema-view") || "diagram");
+  const { blueprint, selection, at } = useWorkspace();
+  // A link to one collection opens its details.
+  const [view, setView] = useState(() => (at ? "list" : localStorage.getItem("im-schema-view") === "list" ? "list" : "diagram"));
+  const impl = useImplementation();
+  const current = blueprint.collections.find(c => c.id === selection) || blueprint.collections[0];
+  usePaper(
+    current && [
+      ...impl.files.filter(f => f.kind === "model" && f.refs.includes(current.id)).map(f => ({ name: f.path, keep: true, label: `Code: ${f.path.split("/").pop()}`, text: () => f.content })),
+      { name: "er.mmd", label: "Diagram (Mermaid)", text: () => toMermaidER(blueprint) },
+      { name: "collections.json", label: "All collections (JSON)", text: () => JSON.stringify(blueprint.collections, null, 2) }
+    ],
+    [impl, current, blueprint]
+  );
   useEffect(() => localStorage.setItem("im-schema-view", view), [view]);
   return (
     <div className="fill">
@@ -343,8 +339,7 @@ export default function SchemaExplorer() {
           onChange={setView}
           options={[
             { id: "diagram", label: "Diagram" },
-            { id: "list", label: "Details" },
-            { id: "mermaid", label: "Mermaid" }
+            { id: "list", label: "Collections" }
           ]}
         />
       </div>
@@ -354,11 +349,6 @@ export default function SchemaExplorer() {
         </ReactFlowProvider>
       )}
       {view === "list" && <CollectionsList />}
-      {view === "mermaid" && (
-        <div className="split-detail">
-          <CodeBlock title="er.mmd" lang="mermaid" code={toMermaidER(blueprint)} />
-        </div>
-      )}
     </div>
   );
 }

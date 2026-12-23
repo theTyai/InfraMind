@@ -4,7 +4,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { config } from "../config.js";
-import { User, Session, PasswordReset, Project, Revision, GenerationRun, ChangeRequest, IdempotencyKey, Activity } from "../models/index.js";
+import { User, Session, PasswordReset, Project, Revision, GenerationRun, ChangeRequest, CodeEdit, CodeRun, IdempotencyKey, Activity } from "../models/index.js";
 import { HttpError, parse } from "../lib/http.js";
 import { REFRESH_COOKIE, clearCookies, hashToken, optionalAuth, requireAuth, startSession } from "../middleware/auth.js";
 import { logActivity } from "../services/activity.js";
@@ -174,7 +174,7 @@ router.delete("/me", requireAuth, limiter, async (req, res) => {
   const owner = user._id;
   for (const run of await GenerationRun.find({ owner, active: true }, { _id: 1 })) await cancelRun(run._id);
   await Promise.all([
-    Project.deleteMany({ owner }), Revision.deleteMany({ owner }), GenerationRun.deleteMany({ owner }),
+    Project.deleteMany({ owner }), Revision.deleteMany({ owner }), GenerationRun.deleteMany({ owner }), CodeEdit.deleteMany({ owner }), CodeRun.deleteMany({ owner }),
     ChangeRequest.deleteMany({ owner }), IdempotencyKey.deleteMany({ owner }), Activity.deleteMany({ owner }), Session.deleteMany({ user: owner }), PasswordReset.deleteMany({ user: owner })
   ]);
   await user.deleteOne();

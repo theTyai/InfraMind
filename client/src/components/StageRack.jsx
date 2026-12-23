@@ -1,7 +1,7 @@
 import { Check, X } from "lucide-react";
 import { cx } from "../lib/format";
 
-/** The eight stages of a generation in everyday words: a short name, and what is going on while it runs. */
+/** The nine stages of a generation in everyday words: a short name, and what is going on while it runs. */
 export const STAGE_WORDS = {
   requirements: ["Read your idea", "Reading your idea and listing what it needs"],
   domains: ["Find the topics", "Sorting the needs into topics"],
@@ -9,11 +9,12 @@ export const STAGE_WORDS = {
   database: ["Shape the data", "Deciding what gets stored"],
   api: ["Write the API", "Writing the requests each part answers"],
   architecture: ["Map the flows", "Working out each flow, step by step"],
+  design: ["Write the detail", "Writing the steps and failure handling inside the main services"],
   validation: ["Check it all", "Checking that everything fits together"],
   compile: ["Save it", "Saving the first version"]
 };
 
-/** The stages as a row of modules on one cable. The cable is lit as far as the work has really come. */
+/** The stages as points on one line. The line is lit as far as the work has really come. */
 export function StageRack({ stages }) {
   return (
     <ol className="rack" aria-label="Stages">

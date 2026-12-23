@@ -11,9 +11,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
-/* The wide face is for the few words that lead a page. Everything else stays in the text face. */
-.display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; line-height: 1; }
+h1, h2, h3, h4 { margin: 0; font-weight: 650; letter-spacing: -0.012em; line-height: 1.25; text-wrap: balance; }
+/* The code face leads each page and carries names and numbers. Everything else stays in the text face. */
+.display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.045em; line-height: 1.1; }
 p { margin: 0; text-wrap: pretty; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); }
@@ -21,7 +21,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 code, kbd, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: none; }
 ::selection { background: var(--signal); color: var(--on-signal); }
-:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; border-radius: var(--r-sm); }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: var(--r-sm); }
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 .muted { color: var(--text-2); }
@@ -44,14 +44,14 @@ code, kbd, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: n
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
-@keyframes plug { from { opacity: 0; transform: translateY(-16px) scale(0.94); } }
+@keyframes plug { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 
 /* Page content arriving. `reveal` waits until it is scrolled to. */
 .arrive { animation: rise 340ms var(--ease); }
-.reveal { opacity: 0; transform: translateY(34px); transition: opacity 500ms, transform 800ms var(--ease); }
+.reveal { opacity: 0; transform: translateY(20px); transition: opacity 500ms, transform 800ms var(--ease); }
 .reveal.seen { opacity: 1; transform: none; }
 .in-turn > * { animation: rise 420ms calc(var(--i, 0) * 60ms) var(--ease) backwards; }
 .in-turn > :nth-child(2) { --i: 1; } .in-turn > :nth-child(3) { --i: 2; } .in-turn > :nth-child(4) { --i: 3; } .in-turn > :nth-child(5) { --i: 4; }

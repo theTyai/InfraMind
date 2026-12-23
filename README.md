@@ -1,14 +1,14 @@
 # InfraMind 2.0
 
-InfraMind turns a plain-English application description into a **verified engineering blueprint**: architecture topology, MongoDB schema, API contracts, workflows, tests, decisions and a MERN scaffold. You then evolve it in an IDE-style workspace with deterministic change-impact analysis, a compiler with six validation suites, and an immutable revision history.
+InfraMind turns a plain-English application description into a **verified engineering blueprint**: architecture topology, MongoDB schema, API contracts, workflows, high-level and low-level design, tests, decisions and a MERN scaffold. You then evolve it in an IDE-style workspace with deterministic change-impact analysis, a compiler with seven validation suites, and an immutable revision history.
 
 ## Monorepo layout
 
 | Package | Path | What it is |
 | --- | --- | --- |
-| `@inframind/engine` | `shared/` | Plain ESM JavaScript used by both server and client: the Blueprint v3 schema (zod), dependency graph, patch engine, compiler (6 suites, 37 rules), diff, impact analysis, exporters (OpenAPI 3.1, Mongoose, Mermaid, workflow definitions, MERN scaffold), contract-driven mock API, workflow simulator and four built-in demos. |
+| `@inframind/engine` | `shared/` | Plain ESM JavaScript used by both server and client: the Blueprint v3 schema (zod), dependency graph, patch engine, compiler (7 suites, 43 rules), diff, impact analysis, design views (HLD, modules, class, sequence and state diagrams), exporters (OpenAPI 3.1, Mongoose, Mermaid, workflow definitions, MERN scaffold), contract-driven mock API, workflow simulator and four built-in demos. |
 | `@inframind/server` | `server/` | Express 5 + Mongoose 9 API: cookie auth, projects, immutable revisions, staged AI generation streamed over SSE, change requests, compiler endpoint. |
-| `@inframind/client` | `client/` | React 18 + Vite 6, plain JavaScript: landing, auth, dashboard, spec editor, a generation screen that draws the blueprint as it is found, and the workspace. Modules, cables, moving data and flowcharts live in `client/src/components/flow`. |
+| `@inframind/client` | `client/` | React 18 + Vite 6, plain JavaScript: landing, auth, dashboard, spec editor, a generation screen that draws the blueprint as it is found, and the workspace. Modules, cables, the moving signal and flowcharts live in `client/src/components/flow`. |
 
 ## Quick start
 
@@ -65,7 +65,7 @@ Inserting revision `head + 1` *is* the save: the unique index on `(project, vers
 
 ## How generation works
 
-`POST /api/projects/:id/generations` starts a detached run with eight real stages: requirement analysis, domain identification, component discovery, database modeling, API contract generation, architecture construction, consistency validation and blueprint compilation. Each AI stage is validated with zod, and the model gets a limited number of chances to correct an answer. A busy provider is asked again after a pause. Progress streams over `GET …/generations/:runId/events` (SSE). If a stage fails, the run fails with that stage and message: **InfraMind never substitutes a made-up blueprint.**
+`POST /api/projects/:id/generations` starts a detached run with nine real stages: requirement analysis, domain identification, component discovery, database modeling, API contract generation, architecture construction, implementation design, consistency validation and blueprint compilation. Each AI stage is validated with zod, and the model gets a limited number of chances to correct an answer. A busy provider is asked again after a pause. Progress streams over `GET …/generations/:runId/events` (SSE). If a stage fails, the run fails with that stage and message: **InfraMind never substitutes a made-up blueprint.**
 
 Every finished stage is saved. A failed or stopped run can be continued from there, and a run whose server stopped is picked up by the next one, without paying for finished stages again. Tokens and cost are recorded per stage.
 
@@ -79,20 +79,48 @@ Every finished stage is saved. A failed or stopped run can be continued from the
 ## Pages in a project
 
 - **Overview**: the whole system with its health, what to do next, requirements, decisions, risks, recent versions and roadmap.
-- **System map, Data, API, Flows**: the design. "Follow a request" plays one request across the map, endpoints show their route and can be tried against an in-browser mock, and flows play as animated flowcharts.
-- **Checks**: 37 fixed rules in six groups, with suggested fixes you preview before applying, and a coverage view that says how much of the blueprint the rules can vouch for.
-- **Try a change**: describe a change (AI), pick items, or write JSON. Shows what breaks, which fields, data, requests, flows, screens and tests are involved, and draws the path between them, before anything is saved.
+- **System map**: the system at five levels (context, containers, components, deployment, data flow). Drag parts, search, look inside a part, follow one request, export as PNG, SVG or Mermaid.
+- **High-level design**: one document of thirteen sections with contents, clickable diagrams and links into the code.
+- **Modules, class, sequence and state diagrams**: the low-level design. Each part's files and functions, with steps, rules, errors, concurrency and rollback. Sequences play for the main run and for every failure.
+- **Data, API contracts, Workflows**: endpoints show their route and their code, and can be tried against an in-browser mock. Workflows play as animated flowcharts.
+- **Testing**: the tests that are in the code with the result of the last recorded run, the ones still to write, and what no test reaches.
+- **Compiler**: 43 fixed rules in seven groups, with suggested fixes you preview before applying, and a coverage view that says how much of the blueprint the rules can vouch for.
+- **Change impact**: describe a change (AI), pick items, or write JSON. Shows what breaks, which fields, data, requests, flows, screens and tests are involved, which modules and design documents change, and draws the path between them. It also shows which files, functions and tests the change rewrites, before anything is saved.
+- **Implementation**: the project written from the blueprint. Files with their purpose and status, the path from a design item to its document, file, function and test, coverage, checks, open decisions and what changed since an earlier version.
 - **Files and Versions**: generated files with a zip download, and the version history with compare and bring back.
 
-Shortcuts: `Ctrl/⌘ K` search, `Alt 1` to `Alt 9` pages, `Ctrl B` all items, `Esc` close details, `N` new blueprint (home).
+Shortcuts: `Ctrl/⌘ K` search, `Alt 1` to `Alt 9` pages, `Ctrl B` side panel, `Ctrl J` problems, `Alt W` close tab, `Esc` close details, `N` new blueprint (home).
+
+### Design documents
+
+HLD and LLD are views of the one blueprint (`shared/src/design`), so they always match the version you are looking at. Every statement is labelled:
+
+- **Specified**: written in the blueprint.
+- **Inferred**: worked out from it by a fixed rule.
+- **Recommended**: a suggestion, for example detail written by the AI.
+- **Not yet defined**: the blueprint does not say.
+
+Only written module detail (`modules` in the blueprint) can fall behind. Each written module keeps a fingerprint of the items it describes. When one of them changes, the detail is marked out of date until someone reviews it or has it written again. Older blueprints have no `modules` and work without changes.
+
+Every document can be read or seen as its source, exported and printed.
+
+### Generated code
+
+`buildImplementation(blueprint)` in `shared/src/implementation` writes a working Express and React project from the blueprint. The same blueprint always gives the same files.
+
+- **Status**: a file is only called "Build verified" or "Tests passed" when a recorded run covers exactly that file and what it imports. Run `npm run verify` in a downloaded project and load `.inframind/verification.json` on the Checks page. InfraMind never runs generated code on its server.
+- **Open decisions**: where the blueprint leaves something open, the code has a careful stand-in and the page lists it. The AI can suggest one function at a time, which is checked before you see it.
+- **Your changes** are stored apart from the blueprint and are never written over. When a new version changes the same file, both are kept and you put them together.
+
+After changing the generator, run `node shared/tools/verify-demos.mjs <empty folder>` to build and test the demo projects again and record the result.
 
 ### Look and motion
 
-The interface is a patch bench: every part of a system is a graphite module, and coloured cables join them. A cable's colour and stripe say what travels through it (requests, data, events, sign-in, transfers), pink marks what you picked, and amber marks what a change reaches.
+The interface is built like a quiet code editor, dark by default with a light theme. Drawings are slate line work, and a connection's dash pattern says what travels through it (requests, data, events, sign-in, transfers). Blue means live or picked. Green, amber and red are only used for results and for what a change reaches.
 
 - **Tokens** for colour, type, spacing and timing are in `client/src/styles/tokens.css`. Both themes are defined there.
 - **Drawings** use `SystemDrawing` in `components/Bench.jsx`, with `Module` and `Cable` from `components/flow`.
-- **Motion**: page content arrives with plain CSS, so it never waits for a script. Springs come from `components/Motion.jsx` (the `motion` library, loaded separately) and are kept for things people touch. Everything follows the reduced motion setting.
+- **Motion**: a signal sweeps through every system drawing by itself, timed in `lib/sweep.js` and drawn with plain CSS. The landing page sections play on their own (`useSteps` and `useEvery` in `lib/motion.js`) until someone takes over. Springs come from `components/Motion.jsx` (the `motion` library, loaded separately). Nothing moves off screen, and everything stops with the pause button or the system's reduced motion setting.
 
 ## Tests and builds
 

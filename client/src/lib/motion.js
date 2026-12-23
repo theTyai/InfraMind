@@ -3,18 +3,45 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 const QUERY = "(prefers-reduced-motion: reduce)";
 const media = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(QUERY) : null);
 
-/** True when the visitor asked their system for less movement. */
-export function useReducedMotion() {
-  return useSyncExternalStore(
-    notify => {
-      const m = media();
-      m?.addEventListener?.("change", notify);
-      return () => m?.removeEventListener?.("change", notify);
-    },
-    () => Boolean(media()?.matches),
+const KEY = "im-motion";
+const watchers = new Set();
+let paused = typeof document !== "undefined" && document.documentElement.dataset.motion === "off";
+
+function watch(notify) {
+  const m = media();
+  m?.addEventListener?.("change", notify);
+  watchers.add(notify);
+  return () => {
+    m?.removeEventListener?.("change", notify);
+    watchers.delete(notify);
+  };
+}
+
+/** Turns everything that moves by itself on or off, for this browser. */
+export function setMotionPaused(next) {
+  paused = next;
+  document.documentElement.dataset.motion = next ? "off" : "on";
+  try {
+    localStorage.setItem(KEY, next ? "off" : "on");
+  } catch {
+    /* private mode */
+  }
+  watchers.forEach(notify => notify());
+}
+export const useMotionPaused = () =>
+  useSyncExternalStore(
+    watch,
+    () => paused,
     () => false
   );
-}
+
+/** True when the visitor asked for less movement, in their system or with the pause button. */
+export const useReducedMotion = () =>
+  useSyncExternalStore(
+    watch,
+    () => paused || Boolean(media()?.matches),
+    () => false
+  );
 
 /** Whether an element is on screen, so nothing animates where nobody can see it. */
 export function useInView(options) {
@@ -103,32 +130,43 @@ export function useMedia(query) {
   return matches;
 }
 
-/** How far the page has been scrolled through a tall section, from 0 to 1. The page itself scrolls as usual. */
-export function useScrollThrough() {
-  const ref = useRef(null);
-  const [progress, setProgress] = useState(0);
+/**
+ * Moves through `count` steps by itself, `seconds` on each, and starts again at
+ * the end. `within` runs from 0 to 1 inside a step. Picking a step plays it once
+ * and stays there.
+ */
+export function useSteps(count, { seconds = 5, active = true } = {}) {
+  const reduced = useReducedMotion();
+  const [state, setState] = useState({ step: 0, within: 0, picked: false });
+  const { step, within, picked } = state;
+  const running = active && !reduced && !(picked && within >= 1);
   useEffect(() => {
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const box = ref.current?.getBoundingClientRect();
-      if (!box) return;
-      const room = box.height - window.innerHeight;
-      const next = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : 1;
-      // Whole percents are enough, and save drawing again for every pixel.
-      setProgress(Math.round(next * 100) / 100);
-    };
-    const onScroll = () => {
-      frame ||= requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-  return [ref, progress];
+    if (!running) return;
+    let last,
+      frame = requestAnimationFrame(function tick(now) {
+        const passed = Math.min(80, now - (last ?? now)) / 1000 / seconds;
+        last = now;
+        setState(s => {
+          const next = s.within + passed;
+          if (next < 1) return { ...s, within: next };
+          return s.picked ? { ...s, within: 1 } : { step: (s.step + 1) % count, within: 0, picked: false };
+        });
+        frame = requestAnimationFrame(tick);
+      });
+    return () => cancelAnimationFrame(frame);
+  }, [running, count, seconds]);
+  const pick = useCallback(i => setState({ step: i, within: 0, picked: true }), []);
+  return { step, within: reduced ? 1 : within, pick };
+}
+
+/** Calls `next` every so often while `on`, for sections that play by themselves until someone takes over. */
+export function useEvery(ms, on, next) {
+  const latest = useRef(next);
+  latest.current = next;
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!on || reduced) return;
+    const t = setInterval(() => latest.current(), ms);
+    return () => clearInterval(t);
+  }, [ms, on, reduced]);
 }

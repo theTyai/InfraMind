@@ -1,23 +1,24 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, Copy, Crosshair, Eye, GitCompare, X } from "lucide-react";
+import { ChevronRight, Copy, Crosshair, Eye, GitCompare } from "lucide-react";
 import { artifactName } from "@inframind/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { ITEM_LABEL } from "./Ref";
-import { KindIcon } from "../components/common";
-import { IconButton, MethodBadge, SearchInput, useContextMenu } from "../components/ui";
+import { TechIcon } from "../components/diagram/TechIcon";
+import { LayerIcon } from "../components/diagram/LayerIcon";
+import { MethodBadge, SearchInput, useContextMenu } from "../components/ui";
 import { copyText } from "../lib/download";
 import { fuzzyScore } from "../lib/fuzzy";
 import { cx } from "../lib/format";
 import { useToast } from "../context/AppContext";
 
-const CATEGORIES = ["requirements", "actors", "components", "collections", "endpoints", "workflows", "tests"].map(key => ({
+const CATEGORIES = ["requirements", "actors", "components", "collections", "endpoints", "modules", "workflows", "decisions", "tests"].map(key => ({
   key,
   label: ITEM_LABEL[key].many,
   icon: ITEM_LABEL[key].icon
 }));
 
 export function Explorer() {
-  const { blueprint, report, selection, select, hover, setHover, graph, go, toggleExplorer } = useWorkspace();
+  const { blueprint, modules, report, selection, select, hover, setHover, graph, go } = useWorkspace();
   const toast = useToast();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
@@ -51,7 +52,7 @@ export function Explorer() {
   }, [hover, selection, graph]);
 
   const groups = CATEGORIES.map(c => {
-    let items = blueprint[c.key].map(a => ({ id: a.id, name: artifactName(a), a }));
+    let items = (c.key === "modules" ? modules : blueprint[c.key]).map(a => ({ id: a.id, name: artifactName(a), a }));
     if (q.trim())
       items = items
         .filter(i => fuzzyScore(q, `${i.id} ${i.name}`) > 0)
@@ -95,12 +96,6 @@ export function Explorer() {
 
   return (
     <div className="explorer">
-      <div className="panel-head">
-        <h2>All items</h2>
-        <IconButton label="Close list" size="sm" onClick={toggleExplorer}>
-          <X />
-        </IconButton>
-      </div>
       <div className="explorer-filter">
         <SearchInput
           placeholder="Filter by name"
@@ -144,10 +139,10 @@ export function Explorer() {
                       title={`${it.name} (${it.id})`}
                     >
                       <span className="ti-icon">
-                        {g.key === "components" ? <KindIcon kind={it.a.kind} size={15} /> : g.key === "endpoints" ? null : <g.icon />}
+                        {g.key === "components" ? <TechIcon technology={it.a.technology} kind={it.a.kind} size={15} /> : g.key === "modules" ? <LayerIcon layer={it.a.layer} /> : g.key === "endpoints" ? null : <g.icon />}
                       </span>
                       {g.key === "endpoints" && <MethodBadge method={it.a.method} />}
-                      <span className={cx("truncate grow", g.key === "endpoints" && "mono")}>
+                      <span className={cx("truncate grow", ["endpoints", "modules"].includes(g.key) && "mono")}>
                         {g.key === "endpoints" ? it.a.path : it.name}
                       </span>
                       {sev && <span className={`sev-dot sev-${sev}`} aria-label={`${sev} finding`} />}

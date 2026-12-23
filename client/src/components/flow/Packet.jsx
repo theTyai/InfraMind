@@ -49,21 +49,21 @@ export function Packet({ d, about, frozen, reduced, onArrive, scale = 1 }) {
     <g className="packet" aria-hidden>
       <path ref={track} d={d} className="packet-trail" />
       <g ref={token}>
-        <circle r="20" className="packet-halo" />
-        <circle r="15" className="packet-body" />
-        <Icon x={-9} y={-9} width={18} height={18} strokeWidth={2.1} />
+        <circle r="16" className="packet-halo" />
+        <circle r="11" className="packet-body" />
+        <Icon x={-7} y={-7} width={14} height={14} strokeWidth={2.2} />
       </g>
     </g>
   );
 }
 
-/** A light that runs through a cable for as long as it is shown. */
+/** A dot that runs along a line for as long as it is shown. */
 export function Traffic({ d, points, order = 0, tone }) {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
   const seconds = Math.max(1.6, length / 85);
   return (
-    <circle r="3.6" className="traffic" style={tone && { fill: tone }} aria-hidden>
+    <circle r="3" className="traffic" style={tone && { fill: tone }} aria-hidden>
       <animateMotion path={d} dur={`${seconds.toFixed(2)}s`} begin={`${(-((order * 0.61) % 1) * seconds).toFixed(2)}s`} repeatCount="indefinite" />
     </circle>
   );

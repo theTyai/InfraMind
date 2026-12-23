@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { hangingPath, journeyPath, layoutDrawing, routePath, LINE_STYLE } from "../lib/drawing";
+import { sweep } from "../lib/sweep";
 import { useInView, useReducedMotion } from "../lib/motion";
 import { cx } from "../lib/format";
 import { Cable } from "./flow/Cable";
@@ -27,8 +28,8 @@ function spread(bp, from, reached) {
 const SMALL = { nodeW: 98, nodeH: 47, rankGap: 40, nodeGap: 17 };
 
 /**
- * The system as modules joined by patch cables. It can stand still, carry quiet
- * traffic, play a journey step by step, or show how far a change spreads. Parts
+ * The system as modules joined by lines. It can stand still, let a signal
+ * sweep through again and again (`traffic`), play a journey step by step, or show how far a change spreads. Parts
  * listed in `removed` are taken off the bench, and their cables hang loose.
  * `shown` puts only the first few parts on the bench.
  */
@@ -40,24 +41,21 @@ export function SystemDrawing({ bp, mode = "LR", marked, affected, removed, onPi
   const depth = useMemo(() => spread(bp, mark, hit), [bp, mark, hit]);
   const reduced = useReducedMotion();
   const [ref, inView] = useInView({ threshold: 0.05 });
-  const [over, setOver] = useState(false);
-  const moving = inView && !reduced && (thumbnail ? over : traffic);
+  const signal = useMemo(() => sweep(bp), [bp]);
   const focus = mark.size > 0;
+  const live = inView && !reduced && !focus && !journey && (thumbnail || traffic);
   const step = journey?.steps[journey.player.index];
   const pad = thumbnail ? 8 : 16;
   const changeKey = [...mark].join();
   const here = new Set(bp.components.slice(0, shown).map(c => c.id));
-  const scale = d.nodeW / 168;
   return (
     <svg
       ref={ref}
-      className={cx("drawing", plot && "plot", thumbnail && "small")}
+      className={cx("drawing", plot && "plot", thumbnail && "small", !thumbnail && d.width > 1300 && "dense", live && "live")}
       viewBox={`${-pad} ${-pad} ${d.width + pad * 2 + (mode === "clustered" ? 44 : 0)} ${d.height + pad * 2 + (gone.size ? 44 : 4)}`}
-      style={thumbnail ? undefined : { "--natural": `${Math.round(d.width + pad * 2)}px` }}
+      style={{ "--cycle": `${signal.seconds}s`, ...(thumbnail ? { "--wait": "0.3s" } : { "--natural": `${Math.round(d.width + pad * 2)}px` }) }}
       role={onPick ? "group" : "img"}
       aria-label={`System map of ${bp.project.name}`}
-      onMouseEnter={thumbnail ? () => setOver(true) : undefined}
-      onMouseLeave={thumbnail ? () => setOver(false) : undefined}
     >
       {bp.connections.map((c, i) => {
         const pts = d.edges[c.id];
@@ -68,9 +66,8 @@ export function SystemDrawing({ bp, mode = "LR", marked, affected, removed, onPi
         const line = routePath(pts, mode);
         if (loose) return gone.has(c.from) && gone.has(c.to) ? null : <LooseCable key={c.id} c={c} line={line} points={pts} mode={mode} keepsEnd={gone.has(c.from)} />;
         return (
-          <Cable key={c.id} d={line} points={pts} kind={c.kind} index={i} thin={thumbnail} state={cx(focus && (spreads ? "hit" : "off"), !(here.has(c.from) && here.has(c.to)) && "waiting")}>
+          <Cable key={c.id} d={line} points={pts} kind={c.kind} index={i} at={signal.links.get(c.id)} thin={thumbnail} state={cx(focus && (spreads ? "hit" : "off"), !(here.has(c.from) && here.has(c.to)) && "waiting")}>
             {spreads && !reduced && inView && <Traffic key={changeKey} d={routePath([...pts].reverse(), mode)} points={pts} order={i} tone="var(--amber)" />}
-            {moving && !focus && <Traffic d={line} points={pts} order={i} />}
           </Cable>
         );
       })}
@@ -89,11 +86,11 @@ export function SystemDrawing({ bp, mode = "LR", marked, affected, removed, onPi
                 gone.has(c.id) && "gone",
                 !here.has(c.id) && "waiting",
                 far && "far",
-                (visiting || moving) && "busy",
+                visiting && "busy",
                 visiting && "visiting",
                 onPick && "pickable"
               )}
-              style={{ "--i": i, "--depth": depth.get(c.id) || 0 }}
+              style={{ "--i": i, "--depth": depth.get(c.id) || 0, "--at": signal.parts.get(c.id) || 0 }}
               {...(onPick
                 ? {
                     role: "button",
@@ -111,9 +108,7 @@ export function SystemDrawing({ bp, mode = "LR", marked, affected, removed, onPi
                 : {})}
             >
               <title>{c.name}</title>
-              <g transform={thumbnail ? `scale(${scale})` : undefined}>
-                <Module kind={c.kind} name={c.name} tech={c.technology || c.kind} small={thumbnail} />
-              </g>
+              <Module kind={c.kind} name={c.name} tech={c.technology || c.kind} small={thumbnail} w={d.nodeW} h={d.nodeH} />
             </g>
           </g>
         );
@@ -138,9 +133,8 @@ function LooseCable({ c, line, points, mode, keepsEnd }) {
   const held = keepsEnd ? points[points.length - 1] : points[0];
   return (
     <g className="cable loose" style={{ "--cable": `var(${(LINE_STYLE[c.kind] || LINE_STYLE.http).color})` }}>
-      <m.path className="cable-shade" initial={{ d: line }} animate={{ d: hang }} transition={SPRING.loose} />
       <m.path className="cable-core" initial={{ d: line }} animate={{ d: hang }} transition={SPRING.loose} />
-      <circle className="plug-ring" cx={held.x} cy={held.y} r="6.5" />
+      <circle className="plug-ring" cx={held.x} cy={held.y} r="3.4" />
     </g>
   );
 }

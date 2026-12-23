@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useWorkspace } from "../WorkspaceContext";
 import { Spinner } from "../../components/ui";
 
-const TopologyCanvas = lazy(() => import("./TopologyCanvas"));
+const SystemCanvas = lazy(() => import("./SystemCanvas"));
 const SchemaExplorer = lazy(() => import("./SchemaExplorer"));
 const ApiExplorer = lazy(() => import("./ApiExplorer"));
 const WorkflowSimulator = lazy(() => import("./WorkflowSimulator"));
@@ -19,7 +19,7 @@ export default function ArchitectureWorkspace() {
           </div>
         }
       >
-        {archView === "topology" && <TopologyCanvas />}
+        {archView === "topology" && <SystemCanvas />}
         {archView === "database" && <SchemaExplorer />}
         {archView === "api" && <ApiExplorer />}
         {archView === "workflows" && <WorkflowSimulator />}

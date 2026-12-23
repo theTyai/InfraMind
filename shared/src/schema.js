@@ -8,7 +8,7 @@
  *
  * Design notes
  * - Every artifact has a stable, human-readable ID with a type prefix
- *   (REQ-, ACT-, CMP-, CON-, COL-, EP-, WF-, TST-, ADR-, ASM-, RSK-, MS-).
+ *   (REQ-, ACT-, CMP-, CON-, COL-, EP-, WF-, MOD-, TST-, ADR-, ASM-, RSK-, MS-).
  *   IDs are what traceability, diffs and patches hang off.
  * - Cross references are always by ID (component.requirements, endpoint.collections…).
  * - Unknown extra keys are kept (`passthrough`) because generated designs vary
@@ -27,6 +27,21 @@ export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 export const PRIORITIES = ["must", "should", "could"];
 export const AUTH_LEVELS = ["public", "user", "admin", "service"];
 
+/** Where a module sits inside its component, from the outside in. */
+export const MODULE_LAYERS = ["client", "middleware", "controller", "service", "job", "repository", "integration", "model"];
+/**
+ * Where a statement about the design comes from. The first two can be relied on:
+ * `specified` is written in the blueprint, `inferred` follows from it by a fixed
+ * rule. `recommended` is advice, from AI or from the engine, that nobody has
+ * confirmed yet. `undefined` marks a gap.
+ */
+export const PROVENANCE = {
+  specified: { label: "Specified", about: "Written in the blueprint." },
+  inferred: { label: "Inferred", about: "Worked out from the blueprint by a fixed rule." },
+  recommended: { label: "Recommended", about: "A suggestion. Confirm it before you rely on it." },
+  undefined: { label: "Not yet defined", about: "The blueprint does not say." }
+};
+
 /** Collections of the blueprint that hold ID-addressable artifacts, in explorer order. */
 export const ARTIFACT_COLLECTIONS = [
   { key: "requirements", prefix: "REQ", label: "Requirements", singular: "Requirement" },
@@ -36,6 +51,7 @@ export const ARTIFACT_COLLECTIONS = [
   { key: "collections", prefix: "COL", label: "Collections", singular: "Collection" },
   { key: "endpoints", prefix: "EP", label: "Endpoints", singular: "Endpoint" },
   { key: "workflows", prefix: "WF", label: "Workflows", singular: "Workflow" },
+  { key: "modules", prefix: "MOD", label: "Modules", singular: "Module" },
   { key: "tests", prefix: "TST", label: "Tests", singular: "Test" },
   { key: "decisions", prefix: "ADR", label: "Decisions", singular: "Decision" },
   { key: "assumptions", prefix: "ASM", label: "Assumptions", singular: "Assumption" },
@@ -161,6 +177,50 @@ export const WorkflowSchema = z.object({
   requirements: ids
 }).passthrough();
 
+const notes = (max = 400) => z.array(text(max)).default([]);
+
+/**
+ * Implementation detail that cannot be worked out from the rest of the
+ * blueprint: business rules, steps, concurrency. Optional. Modules that are not
+ * written here are derived on demand (see design/modules.js), and a module with
+ * the ID of a derived one adds to it instead of replacing it.
+ *
+ * `basis` maps the artifacts the text was written from to their fingerprints at
+ * that moment, so the text can be recognised as outdated when one of them moves on.
+ */
+export const ModuleMethodSchema = z.object({
+  name: text(120),
+  summary: text(400).default(""),
+  params: z.array(text(120)).default([]),
+  returns: text(200).default(""),
+  internal: z.boolean().default(false),
+  endpoint: id.nullable().default(null),
+  preconditions: notes(),
+  steps: notes(),
+  postconditions: notes(),
+  errors: notes(),
+  edgeCases: notes(),
+  concurrency: text(600).default(""),
+  transaction: text(600).default(""),
+  rollback: text(600).default("")
+}).passthrough();
+
+export const ModuleSchema = z.object({
+  id,
+  name: text(120),
+  layer: z.enum(MODULE_LAYERS).default("service"),
+  component: id.nullable().default(null),
+  file: text(240).default(""),
+  responsibility: text(800).default(""),
+  source: z.enum(["specified", "inferred", "recommended"]).default("recommended"),
+  methods: z.array(ModuleMethodSchema).default([]),
+  rules: notes(),
+  dependsOn: ids,
+  collections: ids,
+  patterns: z.array(z.object({ name: text(120), why: text(400).default("") }).passthrough()).default([]),
+  basis: z.record(z.string(), z.string()).default({})
+}).passthrough();
+
 export const TestSchema = z.object({
   id,
   name: text(200),
@@ -207,6 +267,7 @@ export const BlueprintSchema = z.object({
   collections: z.array(CollectionSchema).default([]),
   endpoints: z.array(EndpointSchema).default([]),
   workflows: z.array(WorkflowSchema).default([]),
+  modules: z.array(ModuleSchema).default([]),
   tests: z.array(TestSchema).default([]),
   decisions: z.array(DecisionSchema).default([]),
   assumptions: z.array(AssumptionSchema).default([]),

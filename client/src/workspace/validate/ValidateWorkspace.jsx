@@ -17,7 +17,8 @@ const GROUP_LABEL = {
   api: "API routes make sense",
   data: "Data links are valid",
   flow: "Flows can finish",
-  sec: "Security and reliability"
+  sec: "Security and reliability",
+  design: "Design documents hold up"
 };
 const SEVERITY = {
   error: { icon: XCircle, label: "Must fix" },
@@ -88,7 +89,7 @@ export default function ValidateWorkspace() {
 
   return (
     <div className="ws-page">
-      <section className="checks-head" data-theme="dark">
+      <section className="checks-head">
         <Dial value={healthReading(report.counts)} width={250} label={`${passed} of ${evaluated} checks pass`} />
         <div className="checks-verdict">
           <h2>{verdict}</h2>

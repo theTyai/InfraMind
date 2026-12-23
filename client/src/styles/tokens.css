@@ -1,151 +1,174 @@
-/* InfraMind design tokens: the patch bench.
-   A system is a set of modules on a workbench, joined by patch cables.
-   The bench is cool mineral grey. Modules are graphite. Colour belongs to the
-   cables and to whatever is live, so a colour always means something. */
+/* InfraMind design tokens: the engineering workbench.
+   Panels sit at different depths of graphite, so the frame, the side panels, the
+   editor and the drawing surface can be told apart without shadows. Colour always
+   means something: blue is a service or the current choice, teal is stored data,
+   green passed, amber needs a look, red is broken, purple came from the AI. */
 :root,
 [data-theme="light"] {
-  --bg: #dee2db;
-  --bg-2: #e8ebe5;
-  --surface: #f4f6f1;
-  --surface-2: #d3d8cf;
-  --rail: #232826;
-  --rail-text: #b9c2bc;
-  --overlay: rgba(27, 31, 29, 0.5);
+  --bg: #f4f5f7;
+  --bg-2: #fafbfc;
+  --surface: #ffffff;
+  --surface-2: #e6e9ee;
+  --rail: #fafbfc;
+  --rail-text: #55606e;
+  --rail-strong: #171c23;
+  --rail-hover: rgba(23, 28, 35, 0.06);
+  --overlay: rgba(23, 28, 35, 0.42);
 
-  --border: rgba(27, 31, 29, 0.18);
-  --border-subtle: rgba(27, 31, 29, 0.1);
-  --border-strong: rgba(27, 31, 29, 0.42);
+  --border: #d9dde4;
+  --border-subtle: #e8ebef;
+  --border-strong: #a9b2bf;
 
-  --text: #1b1f1d;
-  --text-2: #434a46;
-  --text-3: #575f5a;
+  --text: #171c23;
+  --text-2: #4b5563;
+  --text-3: #5d6877;
 
-  --accent: #a80f56;
-  --accent-hover: #7d0a40;
-  --accent-soft: rgba(255, 95, 162, 0.17);
-  --accent-ring: rgba(255, 95, 162, 0.5);
+  --accent: #1d57b8;
+  --accent-hover: #143f88;
+  --accent-soft: rgba(37, 99, 201, 0.09);
+  --accent-ring: rgba(37, 99, 201, 0.25);
+  --signal: #2563c9;
+  --signal-hover: #1d52aa;
+  --on-signal: #ffffff;
 
-  --success: #0b6648;
-  --success-soft: rgba(18, 150, 106, 0.16);
-  --warning: #7c4f00;
-  --warning-soft: rgba(245, 168, 0, 0.24);
-  --error: #b0251d;
-  --error-soft: rgba(208, 48, 36, 0.13);
-  --info: #2a42c4;
-  --info-soft: rgba(61, 91, 240, 0.13);
-  --violet: #5a35b5;
-  --violet-soft: rgba(120, 84, 230, 0.13);
+  --success: #1b6b45;
+  --success-soft: rgba(27, 107, 69, 0.09);
+  --warning: #855208;
+  --warning-soft: rgba(180, 116, 20, 0.11);
+  --error: #b3302a;
+  --error-soft: rgba(190, 50, 44, 0.08);
+  --info: #1d57b8;
+  --info-soft: rgba(37, 99, 201, 0.08);
+  --violet: #6a45b8;
+  --violet-soft: rgba(106, 69, 184, 0.09);
+  --good: #2f8a5f;
+  --amber: #c07d14;
+  --alarm: #cf423a;
 
-  --shadow-sm: 0 2px 0 rgba(27, 31, 29, 0.12);
-  --shadow-md: 0 3px 0 rgba(27, 31, 29, 0.1), 0 14px 26px -14px rgba(27, 31, 29, 0.4);
-  --shadow-lg: 0 4px 0 rgba(27, 31, 29, 0.12), 0 34px 60px -24px rgba(27, 31, 29, 0.55);
-  --key-edge: rgba(27, 31, 29, 0.24);
+  --shadow-md: 0 8px 24px -12px rgba(23, 28, 35, 0.28);
+  --shadow-lg: 0 24px 60px -20px rgba(23, 28, 35, 0.38);
 
-  /* the bench and what stands on it */
-  --bench: #d5dad1;
-  --bench-dot: rgba(27, 31, 29, 0.15);
-  --module: #272d2a;
-  --module-edge: #111413;
-  --module-text: #f4f6f1;
-  --module-text-2: #aab3ad;
-  --module-out: #f4f6f1;
-  --cable-shade: rgba(27, 31, 29, 0.2);
+  /* the drawing surface and what stands on it */
+  --bench: #eef0f3;
+  --bench-dot: rgba(23, 28, 35, 0.11);
+  --module: #ffffff;
+  --module-edge: #bcc4cf;
+  --module-text: #171c23;
+  --module-text-2: #5d6877;
+  --face: #f1f3f6;
+  --face-ink: #5b6675;
 
-  /* cables */
-  --c-request: #ec3f86;
-  --c-data: #3a58ee;
-  --c-event: #c98700;
-  --c-auth: #0d8374;
-  --c-flow: #6b5a94;
+  /* lines at rest */
+  --line: #8590a0;
+  --line-quiet: #a0a9b6;
+
+  /* code */
+  --code-bg: #fafbfc;
+  --code-text: #232a34;
+  --code-dim: #66717f;
+  --tok-key: #1d57b8;
+  --tok-str: #2d6a4f;
+  --tok-num: #855208;
+  --tok-kw: #a03672;
+  --tok-type: #0f7480;
+
+  /* the frame around the work, from the outside in */
+  --frame: #e3e7ec;
+  --panel: #eff1f4;
+  --panel-2: #f7f8fa;
+  --editor: #ffffff;
+  --well: #f3f5f8;
+
+  /* what things are */
+  --service: #2563c9;
+  --service-soft: rgba(37, 99, 201, 0.1);
+  --data: #0f7480;
+  --data-soft: rgba(15, 116, 128, 0.1);
+  --ai: #6a45b8;
+  --ai-soft: rgba(106, 69, 184, 0.09);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #171b19;
-  --bg-2: #1d2220;
-  --surface: #242a27;
-  --surface-2: #313936;
-  --rail: #0f1211;
-  --rail-text: #a3ada7;
-  --overlay: rgba(6, 8, 7, 0.72);
-  --border: rgba(237, 240, 234, 0.16);
-  --border-subtle: rgba(237, 240, 234, 0.09);
-  --border-strong: rgba(237, 240, 234, 0.36);
-  --text: #edf0ea;
-  --text-2: #bac3bd;
-  --text-3: #97a19b;
-  --accent: #ff94c3;
-  --accent-hover: #ffbad8;
-  --accent-soft: rgba(255, 95, 162, 0.17);
-  --accent-ring: rgba(255, 95, 162, 0.5);
-  --success: #6fdcb0;
-  --success-soft: rgba(80, 210, 155, 0.15);
-  --warning: #ffc64f;
-  --warning-soft: rgba(255, 190, 60, 0.15);
-  --error: #ff9c8f;
-  --error-soft: rgba(255, 110, 95, 0.16);
-  --info: #a9b9ff;
-  --info-soft: rgba(130, 155, 255, 0.16);
-  --violet: #cdb8ff;
-  --violet-soft: rgba(180, 150, 255, 0.16);
-  --shadow-sm: 0 2px 0 rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 3px 0 rgba(0, 0, 0, 0.35), 0 14px 26px -14px rgba(0, 0, 0, 0.8);
-  --shadow-lg: 0 4px 0 rgba(0, 0, 0, 0.4), 0 34px 60px -24px #000;
-  --key-edge: rgba(0, 0, 0, 0.5);
-  --bench: #1c211f;
-  --bench-dot: rgba(237, 240, 234, 0.12);
-  --module: #39423e;
-  --module-edge: #0c0f0e;
-  --module-text-2: #b9c2bc;
-  --module-out: #262d2a;
-  --cable-shade: rgba(0, 0, 0, 0.45);
-  --c-request: #ff6fab;
-  --c-data: #8198ff;
-  --c-event: #f5b62e;
-  --c-auth: #35c4b0;
-  --c-flow: #b3a3dd;
+  --bg: #1a1e24;
+  --bg-2: #1e2329;
+  --surface: #22272f;
+  --surface-2: #303742;
+  --rail: #14171c;
+  --rail-text: #97a2b1;
+  --rail-strong: #eef1f5;
+  --rail-hover: rgba(255, 255, 255, 0.06);
+  --overlay: rgba(8, 10, 13, 0.66);
+  --border: #333b47;
+  --border-subtle: #2a313b;
+  --border-strong: #56616f;
+  --text: #dfe4eb;
+  --text-2: #a7b1be;
+  --text-3: #8d97a5;
+  --accent: #8cc0ff;
+  --accent-hover: #b5d6ff;
+  --accent-soft: rgba(111, 177, 255, 0.13);
+  --accent-ring: rgba(111, 177, 255, 0.28);
+  --signal: #6fb1ff;
+  --signal-hover: #8fc3ff;
+  --on-signal: #0d141d;
+  --success: #82c9a3;
+  --success-soft: rgba(110, 190, 145, 0.12);
+  --warning: #dcb36e;
+  --warning-soft: rgba(215, 165, 85, 0.13);
+  --error: #ee938b;
+  --error-soft: rgba(230, 110, 100, 0.13);
+  --info: #8cc0ff;
+  --info-soft: rgba(111, 177, 255, 0.12);
+  --violet: #bda4f5;
+  --violet-soft: rgba(189, 164, 245, 0.13);
+  --good: #5fb98a;
+  --amber: #d9a24b;
+  --alarm: #e5685e;
+  --shadow-md: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.75);
+  --bench: #171b20;
+  --bench-dot: rgba(230, 234, 240, 0.075);
+  --module: #242a33;
+  --module-edge: #4d5969;
+  --module-text: #e6eaf0;
+  --module-text-2: #a3aebc;
+  --face: #1a1e25;
+  --face-ink: #a3aebc;
+  --line: #7d899a;
+  --line-quiet: #667283;
+  --code-bg: #15191e;
+  --code-text: #d5dbe4;
+  --code-dim: #8591a1;
+  --tok-key: #8cc0ff;
+  --tok-str: #9ccbb0;
+  --tok-num: #d9b981;
+  --tok-kw: #e09ac2;
+  --tok-type: #74cbd1;
+
+  --frame: #121519;
+  --panel: #161a1f;
+  --panel-2: #1b2026;
+  --editor: #1a1e24;
+  --well: #15191e;
+
+  --service: #6fb1ff;
+  --service-soft: rgba(111, 177, 255, 0.13);
+  --data: #62c4cb;
+  --data-soft: rgba(98, 196, 203, 0.13);
+  --ai: #bda4f5;
+  --ai-soft: rgba(189, 164, 245, 0.13);
   color-scheme: dark;
 }
 
-/* Dark instruments on the bench. Set on the page only, so a dark section on a light page keeps its own. */
-:root { --panel: #1b1f1d; }
-:root[data-theme="dark"] { --panel: #0c0f0e; }
-
 /* the same in both themes */
 :root {
-  --ink: #1b1f1d;
-  --paper: #f4f6f1;
-  --signal: #ff5fa2;
-  --signal-deep: #d93a7e;
-  --on-signal: #1b1f1d;
-  --amber: #ffb51f;
-  --alarm: #f2452e;
-  --good: #35c48f;
-  --lilac: #aab8ff;
-
-  /* what is printed on each module's face */
-  --f-frontend: #f4f6f1;
-  --f-gateway: #c3ccc0;
-  --f-loadbalancer: #c3ccc0;
-  --f-auth: #7fd3c6;
-  --f-backend: #ff8dbd;
-  --f-worker: #f0b34a;
-  --f-queue: #ffd97d;
-  --f-database: #a7b6ff;
-  --f-cache: #bfcaff;
-  --f-storage: #a7b6ff;
-  --f-external: #dfe3dc;
-
-  /* HTTP methods */
-  --m-get: var(--info);
-  --m-post: var(--accent);
-  --m-put: var(--warning);
-  --m-patch: var(--violet);
-  --m-delete: var(--error);
+  --ink: #1b2027;
+  --paper: #f4f6f9;
 }
 
 :root {
-  --font-display: "Special Gothic Expanded One", "Arial Black", "Helvetica Neue", sans-serif;
+  --font-display: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -156,9 +179,9 @@
   --fs-md: 16px;
   --fs-lg: 18px;
   --fs-xl: 23px;
-  --fs-2xl: 32px;
-  --fs-3xl: clamp(32px, 4.2vw, 58px);
-  --fs-hero: clamp(40px, 7.4vw, 116px);
+  --fs-2xl: 26px;
+  --fs-3xl: clamp(26px, 3vw, 42px);
+  --fs-hero: clamp(34px, 5.3vw, 78px);
 
   /* spacing */
   --s-1: 4px;
@@ -171,25 +194,26 @@
   --s-8: 88px;
   --section: clamp(72px, 10vw, 150px);
 
-  /* radii: a face sits inside a module, a module stands on a panel */
-  --r-sm: 5px;
-  --r-md: 9px;
-  --r-lg: 13px;
-  --r-xl: 20px;
+  /* radii */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 10px;
 
   /* motion */
   --t-fast: 130ms;
   --t-panel: 280ms;
   --t-slow: 620ms;
   --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
-  --ease-plug: cubic-bezier(0.3, 1.55, 0.5, 1);
+  --ease-plug: cubic-bezier(0.25, 1.15, 0.4, 1);
 
-  --topbar-h: 64px;
   --sidebar-w: 244px;
-  --rail-w: 92px;
 }
 
+/* Less movement, asked for by the system or with the pause button. */
 @media (prefers-reduced-motion: reduce) {
   :root { --t-fast: 0ms; --t-panel: 0ms; --t-slow: 0ms; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }
+:root[data-motion="off"] { --t-panel: 0ms; --t-slow: 0ms; }
+:root[data-motion="off"] :is(*, *::before, *::after) { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }

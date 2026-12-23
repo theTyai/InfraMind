@@ -1,5 +1,6 @@
 import {
   Boxes,
+  FunctionSquare,
   Braces,
   Database,
   FlaskConical,
@@ -13,7 +14,8 @@ import {
   HelpCircle
 } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
-import { KindIcon } from "../components/common";
+import { TechIcon } from "../components/diagram/TechIcon";
+import { LayerIcon } from "../components/diagram/LayerIcon";
 import { MethodBadge } from "../components/ui";
 
 /** What each kind of item is called in the interface. */
@@ -26,6 +28,7 @@ export const ITEM_LABEL = {
   endpoints: { one: "API endpoint", many: "API endpoints", icon: Braces },
   workflows: { one: "Flow", many: "Flows", icon: Workflow },
   tests: { one: "Test", many: "Tests", icon: FlaskConical },
+  modules: { one: "Module", many: "Modules", icon: FunctionSquare },
   decisions: { one: "Decision", many: "Decisions", icon: Lightbulb },
   assumptions: { one: "Assumption", many: "Assumptions", icon: HelpCircle },
   risks: { one: "Risk", many: "Risks", icon: TriangleAlert },
@@ -46,9 +49,11 @@ export function Ref({ id, navigate, quiet, note }) {
   return (
     <button className="ref" title={id} onClick={() => select(id, { navigate, quiet })}>
       {n.collection === "components" ? (
-        <KindIcon kind={n.artifact.kind} size={15} />
+        <TechIcon technology={n.artifact.technology} kind={n.artifact.kind} className="ref-icon" />
       ) : n.collection === "endpoints" ? (
         <MethodBadge method={n.artifact.method} />
+      ) : n.collection === "modules" ? (
+        <LayerIcon layer={n.artifact.layer} />
       ) : (
         <Icon className="ref-icon" />
       )}

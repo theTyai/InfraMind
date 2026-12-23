@@ -3,7 +3,7 @@
  *
  * "The AI proposes, the compiler verifies, the human approves."
  *
- * Six rule suites run over the canonical blueprint. Every rule reports exactly
+ * Seven rule suites run over the canonical blueprint. Every rule reports exactly
  * one of: pass | fail | warn | not_evaluated — a rule with nothing to check is
  * `not_evaluated`, never a fabricated pass. Findings carry a stable ID, the
  * affected artifact and, where a safe mechanical fix exists, a *proposed*
@@ -14,8 +14,12 @@ import { analyzeWorkflow, runScenario } from "./workflow.js";
 import { reachableFrom, typeMismatches, unmatchedRequestFields } from "./contracts.js";
 import { findSecrets } from "./secrets.js";
 import { coverage } from "./coverage.js";
+import { designModules } from "./design/modules.js";
+import { statefulRecords } from "./design/lld.js";
+import { dataOps, outsideCalls } from "./design/reading.js";
+import { errorsOf } from "./design/logic.js";
 
-export const COMPILER_VERSION = "2.1.0";
+export const COMPILER_VERSION = "2.2.0";
 
 export const SUITES = [
   { id: "graph", name: "Graph Integrity", description: "IDs are unique, every reference resolves, and the topology is connected." },
@@ -23,7 +27,8 @@ export const SUITES = [
   { id: "api", name: "API Collisions", description: "Routes are well-formed, unique and served by an appropriate component." },
   { id: "data", name: "Data Reference Integrity", description: "Collection references resolve, are indexed and are actually used." },
   { id: "flow", name: "Workflow Guard Paths", description: "State machines are reachable, terminate, are deterministic and handle failure." },
-  { id: "sec", name: "Security & Reliability", description: "Mutations are authenticated, sensitive data is not exposed, risky calls are idempotent." }
+  { id: "sec", name: "Security & Reliability", description: "Mutations are authenticated, sensitive data is not exposed, risky calls are idempotent." },
+  { id: "design", name: "Design documents", description: "Important operations say how they fail, flows can be drawn, and written detail matches the design." }
 ];
 
 const DATA_KINDS = new Set(["database", "cache", "storage"]);
@@ -331,6 +336,12 @@ export const RULES = [
             repair(`Drop "${c}" from ${e.id}`, [{ op: "update", collection: "endpoints", id: e.id, changes: { collections: e.collections.filter(x => x !== c) } }]), c));
         }
       }
+      for (const m of bp.modules || []) for (const c of m.collections || []) {
+        if (graph.index.get(c)?.collection !== "collections") {
+          f.push(finding(this, m.id, `${m.name} uses "${c}", which is not a collection.`, "Remove or correct the collection reference.",
+            repair(`Drop "${c}" from ${m.id}`, [{ op: "update", collection: "modules", id: m.id, changes: { collections: m.collections.filter(x => x !== c) } }]), c));
+        }
+      }
       return result(f);
     }
   },
@@ -553,6 +564,74 @@ export const RULES = [
       if (brief.length) f.push(finding(this, null, `The project summary contains what looks like a real ${brief.join(" and ")}.`, "Remove it here and replace it wherever it is in use. Generated files leave it out."));
       return result(f);
     }
+  },
+
+  // ───────────────────────────── Design Documents ─────────────────────────────
+  {
+    id: "DOC-001", suite: "design", severity: "warning", title: "Important operations say how they fail",
+    run({ bp }) {
+      const matters = (bp.endpoints || []).filter(e => e.method !== "GET" && (e.idempotent || outsideCalls(bp, e).length || new Set(dataOps(bp, e).filter(o => o.op !== "read").map(o => o.collection)).size > 1));
+      if (!matters.length) return ne();
+      return result(matters.filter(e => !(e.responses || []).some(r => r.status >= 400)).map(e => {
+        const likely = errorsOf(bp, e).filter(x => !x.declared).map(x => ({ status: x.status, description: x.text, body: null }));
+        return finding(this, e.id, `${e.method} ${e.path} changes important data, but its contract has no error answers.`, "Say what the caller gets when the input is wrong, the record is gone or an outside service fails.",
+          likely.length ? repair(`Add the ${likely.map(x => x.status).join(", ")} answers its rules already imply`, [{ op: "update", collection: "endpoints", id: e.id, changes: { responses: [...(e.responses || []), ...likely] } }]) : null);
+      }));
+    }
+  },
+  {
+    id: "DOC-002", suite: "design", severity: "warning", title: "Flows people start can be drawn as a sequence",
+    run({ bp }) {
+      const people = new Set((bp.actors || []).filter(a => a.kind !== "system").map(a => a.id));
+      const flows = (bp.workflows || []).filter(w => people.has(w.actor) && (w.transitions || []).length);
+      if (!flows.length || !(bp.endpoints || []).length) return ne();
+      return result(flows.filter(w => !w.transitions.some(t => t.endpoint)).map(w => finding(this, w.id, `No step of ${w.name} is linked to an API request, so its sequence diagram would be empty.`, "Link the steps a person takes to the requests that carry them out.")));
+    }
+  },
+  {
+    id: "DOC-003", suite: "design", severity: "info", title: "Record statuses match their flow",
+    run({ bp }) {
+      const records = statefulRecords(bp).filter(s => s.flow);
+      if (!records.length) return ne();
+      const flowName = (id) => bp.workflows.find(w => w.id === id)?.name || id;
+      return result(records.filter(s => s.missing.length).map(s => finding(this, s.collection, `${s.name}.${s.field} can be ${s.missing.join(", ")}, but ${flowName(s.flow)} never says how a record gets there.`, "Add the missing steps to the flow, or remove the values nobody uses.", null, s.field)));
+    }
+  },
+  {
+    id: "DOC-004", suite: "design", severity: "warning", title: "Written detail matches the current design",
+    run({ bp, graph }) {
+      const written = (bp.modules || []).filter(m => Object.keys(m.basis || {}).length);
+      if (!written.length) return ne();
+      return result(designModules(bp).filter(m => m.outdated.length).map(m => {
+        const names = m.outdated.map(id => graph.index.get(id)?.name || id);
+        return finding(this, m.id, `The written detail of ${m.name} is older than ${names.join(", ")}.`, "Read it again next to the current design, then rewrite it or mark it as reviewed.");
+      }));
+    }
+  },
+  {
+    id: "DOC-005", suite: "design", severity: "error", title: "Functions live in the part that answers the request",
+    run({ bp, graph }) {
+      const owned = (bp.modules || []).filter(m => m.component && ["controller", "service"].includes(m.layer)).flatMap(m => (m.methods || []).filter(x => x.endpoint && graph.index.get(x.endpoint)?.artifact.component).map(x => [m, x, graph.index.get(x.endpoint).artifact]));
+      if (!owned.length) return ne();
+      const part = (id) => graph.index.get(id)?.name || id;
+      return result(owned.filter(([m, , e]) => m.component !== e.component).map(([m, x, e]) => finding(this, m.id, `${m.name}.${x.name} answers ${e.method} ${e.path}, which belongs to ${part(e.component)}, but the module is in ${part(m.component)}.`, "Move the function to the part that serves the request.", null, e.id)));
+    }
+  },
+  {
+    id: "DOC-006", suite: "design", severity: "warning", title: "Modules depend in one direction",
+    run({ bp }) {
+      if (!(bp.modules || []).some(m => (m.dependsOn || []).length)) return ne();
+      const depth = { client: 0, middleware: 0, controller: 1, job: 1, service: 2, repository: 3, integration: 3, model: 4 };
+      const all = new Map(designModules(bp).map(m => [m.id, m]));
+      const f = [];
+      for (const m of bp.modules) for (const id of m.dependsOn || []) {
+        const other = all.get(id);
+        if (!other || other.layer === "middleware" || depth[other.layer] >= depth[m.layer]) continue;
+        f.push(finding(this, m.id, `${m.name} (${m.layer}) uses ${other.name} (${other.layer}), which sits above it.`, "Let the upper layer call the lower one, or move the shared code down.",
+          repair(`Remove the link from ${m.name} to ${other.name}`, [{ op: "update", collection: "modules", id: m.id, changes: { dependsOn: m.dependsOn.filter(x => x !== id) } }]), id));
+      }
+      return result(f);
+    }
   }
 ];
 
@@ -579,13 +658,15 @@ function repairDangling(bp, edge, missing) {
   if (edge.kind === "calls" && edge.sourceRef) return repair(`Remove broken connection ${edge.sourceRef}`, [{ op: "remove", collection: "connections", id: edge.sourceRef }]);
   const owner = edge.from;
   const listFields = { implements: "requirements", covers: "covers" };
-  for (const key of ["components", "endpoints", "workflows", "tests", "collections"]) {
+  for (const key of ["components", "endpoints", "workflows", "tests", "collections", "modules"]) {
     const a = (bp[key] || []).find(x => x.id === owner);
     if (!a) continue;
     const field = listFields[edge.kind];
     if (field && Array.isArray(a[field])) return repair(`Drop "${missing}" from ${owner}`, [{ op: "update", collection: key, id: owner, changes: { [field]: a[field].filter(x => x !== missing) } }]);
-    if (edge.kind === "served_by" || edge.kind === "hosted_in") return repair(`Clear component on ${owner}`, [{ op: "update", collection: key, id: owner, changes: { component: null } }]);
+    if (["served_by", "hosted_in", "part_of"].includes(edge.kind)) return repair(`Clear component on ${owner}`, [{ op: "update", collection: key, id: owner, changes: { component: null } }]);
     if (edge.kind === "performed_by") return repair(`Clear actor on ${owner}`, [{ op: "update", collection: key, id: owner, changes: { actor: null } }]);
+    if (edge.kind === "uses_module") return repair(`Drop "${missing}" from ${owner}`, [{ op: "update", collection: key, id: owner, changes: { dependsOn: a.dependsOn.filter(x => x !== missing) } }]);
+    if (edge.kind === "handles") return repair(`Remove the function for "${missing}" from ${owner}`, [{ op: "update", collection: key, id: owner, changes: { methods: a.methods.filter(m => m.endpoint !== missing) } }]);
     if (edge.kind === "uses_endpoint") return repair(`Unlink endpoint "${missing}" in ${owner}`, [{ op: "update", collection: key, id: owner, changes: { transitions: a.transitions.map(t => t.endpoint === missing ? { ...t, endpoint: null } : t) } }]);
   }
   return null;

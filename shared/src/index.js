@@ -13,3 +13,6 @@ export * from "./contracts.js";
 export * from "./secrets.js";
 export * from "./coverage.js";
 export * from "./breaking.js";
+export * from "./naming.js";
+export * from "./design/index.js";
+export * from "./implementation/index.js";

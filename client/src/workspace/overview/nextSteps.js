@@ -14,6 +14,6 @@ export function nextSteps(bp, report) {
   if (bp.workflows.length)
     steps.push({ id: "flow", title: `Watch “${bp.workflows[0].name}” run`, body: "Follow it to the end, then make it fail.", go: ["architecture", "workflows"] });
   steps.push({ id: "change", title: "Try a change", body: "See what it affects before you make it.", go: ["impact"] });
-  steps.push({ id: "files", title: "Take the code", body: "API spec, database models and a starter project.", go: ["build", "files"] });
+  steps.push({ id: "files", title: "Read the code", body: "Written from this blueprint, with the tests that check it.", go: ["code", "files"] });
   return steps.slice(0, 4);
 }

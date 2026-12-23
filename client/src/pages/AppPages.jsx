@@ -44,6 +44,7 @@ import {
 import { Bench, SystemDrawing } from "../components/Bench";
 import { IdeaBar } from "../components/IdeaBar";
 import { CompilerBadge, PageHeader, ProjectStatusBadge } from "../components/common";
+import { setMotionPaused, useMotionPaused } from "../lib/motion";
 import { useAuth, useTheme, useToast } from "../context/AppContext";
 import { cx, greeting, timeAgo } from "../lib/format";
 import { Auth } from "../lib/api";
@@ -547,6 +548,7 @@ export function ActivityPage() {
 export function SettingsPage() {
   const { user, setUser, ai, signout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const paused = useMotionPaused();
   const toast = useToast();
   const nav = useNavigate();
   const [name, setName] = useState(user?.displayName || "");
@@ -630,6 +632,10 @@ export function SettingsPage() {
               { id: "light", label: "Light" }
             ]}
           />
+          <label className="row">
+            <input type="checkbox" role="switch" checked={!paused} onChange={e => setMotionPaused(!e.target.checked)} />
+            Play animations by themselves
+          </label>
           </div>
         </section>
         <section>

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Sparkles, Check, X, Plus, Minus, PencilLine, ShieldAlert, History, Info, ChevronDown } from "lucide-react";
+import { CheckCircle2, Sparkles, Check, X, Plus, Minus, PencilLine, ShieldAlert, History, Info, ChevronDown } from "lucide-react";
 import { analyzeImpact, applyPatch, artifactName, blastRadius } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref, ITEM_LABEL } from "../Ref";
 import { ImpactMap, Consequences } from "./ImpactMap";
 import { FieldChange } from "./FieldChange";
+import { DesignReach } from "./DesignReach";
+import { CodeReach, useCodeReach } from "./CodeReach";
 import { SystemDrawing } from "../../components/Bench";
 import { Badge, Button, Dial, Segmented, Textarea, SearchInput, ConfirmDialog } from "../../components/ui";
 import { Delta } from "../../components/Delta";
@@ -20,7 +22,7 @@ const EXAMPLES = [
   "Remove the recommendations feature"
 ];
 
-const PICK_ORDER = ["components", "collections", "endpoints", "workflows", "requirements", "actors", "tests"];
+const PICK_ORDER = ["components", "collections", "endpoints", "modules", "workflows", "requirements", "actors", "tests"];
 
 export default function ImpactWorkspace() {
   const w = useWorkspace();
@@ -41,6 +43,8 @@ export default function ImpactWorkspace() {
   const [allChanges, setAllChanges] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [view, setView] = useState("now");
+  // What the last accepted change did to the code, until something else is looked at.
+  const [saved, setSaved] = useState(null);
   const canPersist = w.mode === "project" && w.viewingVersion == null;
 
   useEffect(() => {
@@ -54,16 +58,21 @@ export default function ImpactWorkspace() {
   };
   useEffect(loadHistory, [w.projectId, w.headVersion]);  
 
+  // A change made elsewhere, for example detail written by the AI, opens here by its address.
+  useEffect(() => {
+    if (w.at && w.projectId) openChange({ id: w.at });
+  }, [w.at, w.projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const radius = useMemo(() => (picked.size ? blastRadius(w.blueprint, [...picked]) : null), [picked, w.blueprint]);
   const pickable = useMemo(
     () =>
       PICK_ORDER.map(key => ({
         key,
         items: [...w.graph.index.values()].filter(
-          n => n.collection === key && (!pickQ.trim() || fuzzyScore(pickQ, `${n.id} ${n.name}`) > 0)
+          n => n.collection === key && (key !== "modules" || w.blueprint.modules?.some(m => m.id === n.id)) && (!pickQ.trim() || fuzzyScore(pickQ, `${n.id} ${n.name}`) > 0)
         )
       })).filter(g => g.items.length),
-    [w.graph, pickQ]
+    [w.graph, w.blueprint, pickQ]
   );
   const togglePick = id => {
     clear();
@@ -76,6 +85,7 @@ export default function ImpactWorkspace() {
   };
 
   const clear = () => {
+    setSaved(null);
     setView("now");
     setAnalysis(null);
     setOps(null);
@@ -148,7 +158,9 @@ export default function ImpactWorkspace() {
       clear();
       setPrompt("");
       setPatchText("");
+      setPicked(new Set());
       await w.onReload();
+      if (code) setSaved({ version: r.revision.version, files: code.diff.files.filter(f => f.kind !== "doc").length, tests: code.diff.tests.again.length + code.diff.tests.added.length, kept: [...code.kept.keys()] });
     } catch (e) {
       toast("error", "Could not apply the change", e.message);
       if (/stale|head/i.test(e.message)) loadHistory();
@@ -192,7 +204,7 @@ export default function ImpactWorkspace() {
     }
   };
 
-  // Which parts to mark on the drawing: pink for what changes, amber for what that reaches.
+  // Which parts to mark on the drawing: blue for what changes, amber for what that reaches.
   const drawing = useMemo(() => {
     const isPart = id => w.blueprint.components.some(c => c.id === id);
     if (analysis) {
@@ -221,6 +233,7 @@ export default function ImpactWorkspace() {
       return null;
     }
   }, [analysis, ops, w.blueprint, w.graph]);
+  const code = useCodeReach(after?.bp);
   const showAfter = view === "after" && after;
 
   const changes = analysis ? ["removed", "added", "modified"].flatMap(kind => analysis.diff[kind].map(entry => ({ kind, entry }))) : [];
@@ -393,10 +406,12 @@ export default function ImpactWorkspace() {
                 : "Nothing relies on it, so it is safe to change."}
             </p>
           ) : (
-            <p>Pink marks what you change. Amber marks what that affects.</p>
+            <p>Blue marks what you change. Amber marks what that affects.</p>
           )}
           {change?.rationale && <p>{change.rationale}</p>}
         </header>
+
+        {saved && !analysis && <Saved {...saved} />}
 
         <div className="impact-stage bench-surface">
           {after && (
@@ -418,7 +433,7 @@ export default function ImpactWorkspace() {
         </div>
 
         {analysis && (
-          <div className="decide" data-theme="dark">
+          <div className="decide">
             <Reading title="Now" summary={analysis.compiler.before} />
             <Reading title="After" summary={analysis.compiler.after} />
             <div className="decide-words">
@@ -457,6 +472,8 @@ export default function ImpactWorkspace() {
 
         {analysis && <Consequences analysis={analysis} />}
         {analysis && <ImpactMap analysis={analysis} />}
+        {code && <CodeReach reach={code} />}
+        {analysis?.design && <DesignReach design={analysis.design} />}
         {analysis && (
           <div className="stack">
             <h3>What changes</h3>
@@ -512,6 +529,29 @@ export default function ImpactWorkspace() {
         confirmLabel="Discard"
         danger
       />
+    </div>
+  );
+}
+
+/** After a change is saved: what is left to do in the code. */
+function Saved({ version, files, tests, kept }) {
+  const { go } = useWorkspace();
+  return (
+    <div className="saved-change" role="status">
+      <CheckCircle2 aria-hidden />
+      <div className="grow">
+        <h3>Version {version} is saved</h3>
+        <p>
+          {files ? `${plural(files, "code file")} changed with it${tests ? `, and ${plural(tests, "test")} should be run again` : ""}.` : "The code stays the same."}
+          {kept.length > 0 && ` Your own changes to ${plural(kept.length, "file")} are kept.`}
+        </p>
+      </div>
+      {kept.length > 0 && (
+        <Button variant="primary" onClick={() => go("code", "files", { at: kept[0] })}>
+          Bring them together
+        </Button>
+      )}
+      {files > 0 && <Button onClick={() => go("code", "changes")}>See the changed files</Button>}
     </div>
   );
 }

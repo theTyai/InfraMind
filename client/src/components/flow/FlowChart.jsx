@@ -12,7 +12,7 @@ export function humanise(event) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 /** Where a flow starts and ends has round sides. */
-const radius = (s, wf) => (s.id === wf.initial || s.terminal || s.failure ? STATE_H / 2 : 12);
+const radius = (s, wf) => (s.id === wf.initial || s.terminal || s.failure ? STATE_H / 2 : 8);
 const labelOf = t => humanise(t.event);
 
 /** Splits a step's name over at most two centred lines. */
@@ -38,13 +38,15 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
     <svg
       className="flowchart"
       viewBox={`${-pad} ${-pad} ${d.width + pad * 2} ${d.height + pad * 2}`}
+      width={Math.round((d.width + pad * 2) * 1.1)}
+      height={Math.round((d.height + pad * 2) * 1.1)}
       style={{ "--natural": `${Math.round((d.width + pad * 2) * 1.1)}px` }}
       role="group"
       aria-label={`Flowchart of ${wf.name}`}
     >
       <defs>
         {["idle", "live", "taken"].map(k => (
-          <marker key={k} id={`${wf.id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <marker key={k} id={`${wf.id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M0 0L10 5L0 10Z" className={`arrow ${k}`} />
           </marker>
         ))}
@@ -64,7 +66,7 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
         return (
           <g
             key={i}
-            className={cx("f-label", taken?.has(i) && "taken", live && "live", choose && "choice")}
+            className={cx("f-label", taken?.has(i) && "taken", live && "live", choose && "choice", travel?.index === i && "riding")}
             transform={`translate(${e.x} ${e.y})`}
             onClick={choose ? () => onChoose(t) : undefined}
           >
@@ -93,8 +95,9 @@ export function FlowChart({ wf, current, visited, taken, travel, frozen, onArriv
               )}
             >
               <title>{`${s.name}${here ? " (you are here)" : ""}`}</title>
-              <rect className="f-edge" y={4} width={STATE_W} height={STATE_H} rx={radius(s, wf)} />
+              {here && !frozen && <rect className="f-ring" width={STATE_W} height={STATE_H} rx={radius(s, wf)} />}
               <rect className="f-body" width={STATE_W} height={STATE_H} rx={radius(s, wf)} />
+              <rect className="f-edge" width={STATE_W} height={STATE_H} rx={radius(s, wf)} />
               <Icon x={STATE_W / 2 - 12} y={lines.length > 1 ? 11 : 16} width={24} height={24} strokeWidth={2} aria-hidden />
               {lines.map((line, i) => (
                 <text key={line} x={STATE_W / 2} y={(lines.length > 1 ? 53 : 61) + i * 17} textAnchor="middle">

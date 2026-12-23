@@ -4,14 +4,15 @@ import { z } from "zod";
 import { safeParseBlueprint, analyzeImpact, applyPatch, PatchError, compile, mockRequest } from "@inframind/engine";
 import { getDemo } from "@inframind/engine/demos";
 import { config } from "../config.js";
-import { Project, Revision, GenerationRun, ChangeRequest } from "../models/index.js";
+import { Project, Revision, GenerationRun, ChangeRequest, CodeEdit, CodeRun } from "../models/index.js";
 import { HttpError, parse, assertObjectId, notFound } from "../lib/http.js";
 import { requireAuth } from "../middleware/auth.js";
 import { idempotent } from "../middleware/idempotency.js";
 import { createRevision, loadProject, loadRevision } from "../services/revisions.js";
 import { startGeneration, resumeGeneration, canResume, subscribe, cancelRun, isActive, FINISHED, STAGES } from "../services/pipeline.js";
-import { proposeAiChange } from "../services/changes.js";
+import { proposeAiChange, proposeDesign } from "../services/changes.js";
 import { logActivity } from "../services/activity.js";
+import codeRoutes from "./code.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -149,7 +150,9 @@ router.delete("/:id", async (req, res) => {
   await Promise.all([
     Revision.deleteMany({ project: project._id }),
     GenerationRun.deleteMany({ project: project._id }),
-    ChangeRequest.deleteMany({ project: project._id })
+    ChangeRequest.deleteMany({ project: project._id }),
+    CodeEdit.deleteMany({ project: project._id }),
+    CodeRun.deleteMany({ project: project._id })
   ]);
   await project.deleteOne();
   logActivity(req.userId, "project.deleted", `Deleted project ${project.name}`);
@@ -162,6 +165,8 @@ router.post("/:id/duplicate", idempotent, async (req, res) => {
   if (src.headVersion) {
     const head = await Revision.findOne({ project: src._id, version: src.headVersion }).lean();
     await createRevision(copy._id, req.userId, { blueprint: head.blueprint, source: "import", summary: `Duplicated from ${src.name} v${src.headVersion}` });
+    const edits = await CodeEdit.find({ project: src._id }).lean();
+    if (edits.length) await CodeEdit.insertMany(edits.map(({ path, content, base, problem }) => ({ project: copy._id, owner: req.userId, path, content, base, problem, version: 1 })));
   }
   logActivity(req.userId, "project.created", `Duplicated ${src.name}`, { project: copy });
   res.status(201).json({ project: summary(await Project.findById(copy._id)) });
@@ -316,11 +321,12 @@ function changeView(c) {
 
 const ChangeBody = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("ai"), prompt: z.string().trim().min(8, "Describe the change in a sentence or two.").max(4000) }),
+  z.object({ mode: z.literal("design"), modules: z.array(z.string().max(80)).min(1, "Choose at least one module.").max(8) }),
   z.object({ mode: z.enum(["manual", "repair"]), title: z.string().trim().max(400).default(""), ops: z.array(z.record(z.string(), z.any())).min(1).max(200) })
 ]);
 
 router.post("/:id/changes", idempotent, async (req, res, next) => {
-  if (req.body?.mode === "ai") return aiLimiter(req, res, next);
+  if (["ai", "design"].includes(req.body?.mode)) return aiLimiter(req, res, next);
   next();
 }, async (req, res) => {
   const project = await ownedProject(req);
@@ -328,9 +334,10 @@ router.post("/:id/changes", idempotent, async (req, res, next) => {
   if (!project.headVersion) throw new HttpError(400, "Generate or import a blueprint before proposing changes.");
   const head = await Revision.findOne({ project: project._id, version: project.headVersion }).lean();
   let ops, rationale = "", analysis;
-  if (body.mode === "ai") {
+  const byAi = ["ai", "design"].includes(body.mode);
+  if (byAi) {
     if (!config.aiConfigured) throw new HttpError(503, "AI is not configured on this server. Set OPENROUTER_API_KEY, or edit the blueprint with a manual patch.", { code: ["ai_not_configured"] });
-    const r = await proposeAiChange(head.blueprint, body.prompt).catch(err => { throw new HttpError(502, err.message); });
+    const r = await (body.mode === "ai" ? proposeAiChange(head.blueprint, body.prompt) : proposeDesign(head.blueprint, body.modules)).catch(err => { throw new HttpError(502, err.message); });
     ({ ops, rationale, analysis } = r);
   } else {
     ops = body.ops;
@@ -342,7 +349,7 @@ router.post("/:id/changes", idempotent, async (req, res, next) => {
   }
   const change = await ChangeRequest.create({
     project: project._id, owner: req.userId, baseVersion: project.headVersion,
-    source: body.mode, prompt: body.mode === "ai" ? body.prompt : body.title, rationale, ops,
+    source: byAi ? "ai" : body.mode, prompt: { ai: body.prompt, design: "Write implementation detail" }[body.mode] ?? body.title, rationale, ops,
     diff: { ...analysis.diff.summary, description: analysis.description },
     impact: { direct: analysis.impact.direct.length, transitive: analysis.impact.transitive.length, potential: analysis.impact.potential.length, breaking: analysis.breaking.filter(b => b.level === "breaking").length, risk: analysis.risk },
     compilerBefore: analysis.compiler.before, compilerAfter: analysis.compiler.after
@@ -352,7 +359,7 @@ router.post("/:id/changes", idempotent, async (req, res, next) => {
 });
 
 function analysisView(a) {
-  return { proposed: a.proposed, diff: a.diff, description: a.description, changed: a.changed, impact: a.impact, breaking: a.breaking, fields: a.fields, affected: a.affected, compiler: { before: a.compiler.before, after: a.compiler.after, introduced: a.compiler.introduced, resolved: a.compiler.resolved }, risk: a.risk };
+  return { proposed: a.proposed, diff: a.diff, description: a.description, changed: a.changed, impact: a.impact, breaking: a.breaking, fields: a.fields, affected: a.affected, design: a.design, compiler: { before: a.compiler.before, after: a.compiler.after, introduced: a.compiler.introduced, resolved: a.compiler.resolved }, risk: a.risk };
 }
 
 router.get("/:id/changes", async (req, res) => {
@@ -416,6 +423,9 @@ router.get("/:id/compile", async (req, res) => {
   if (!revision) throw new HttpError(400, "This project has no blueprint yet.");
   res.json({ version: revision.version, report: compile(revision.blueprint) });
 });
+
+// ─── code ───────────────────────────────────────────────────────────────────
+router.use("/:id/code", codeRoutes({ ownedProject, aiLimiter }));
 
 // ─── live mock server ───────────────────────────────────────────────────────
 router.all("/:id/mock/*path", async (req, res) => {

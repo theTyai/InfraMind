@@ -2,8 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Eye, Sparkles, AlertTriangle, ArrowLeft, Loader2, FileText, XCircle } from "lucide-react";
 import { getDemo } from "@inframind/engine/demos";
-import { WorkspaceProvider, WORKSPACES, ARCH_VIEWS, useWorkspace } from "./WorkspaceContext";
+import { WorkspaceProvider, useWorkspace } from "./WorkspaceContext";
+import { ORDER, PAGES } from "./pages";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { CodeProvider } from "./code/CodeContext";
 import { Projects } from "../lib/api";
 import { Button, EmptyState, Spinner } from "../components/ui";
 import { Logo } from "../components/common";
@@ -13,14 +15,20 @@ import { timeAgo } from "../lib/format";
 const OverviewWorkspace = lazy(() => import("./overview/OverviewWorkspace"));
 const ArchitectureWorkspace = lazy(() => import("./architecture/ArchitectureWorkspace"));
 const ImpactWorkspace = lazy(() => import("./impact/ImpactWorkspace"));
+const HldWorkspace = lazy(() => import("./design/HldWorkspace"));
+const LldWorkspace = lazy(() => import("./design/LldWorkspace"));
+const TestsWorkspace = lazy(() => import("./design/TestsWorkspace"));
 const ValidateWorkspace = lazy(() => import("./validate/ValidateWorkspace"));
 const BuildWorkspace = lazy(() => import("./build/BuildWorkspace"));
+const CodeWorkspace = lazy(() => import("./code/CodeWorkspace"));
 
+const WORKSPACES = new Set(ORDER.map(id => PAGES[id].ws));
+
+/** The page, the item it shows and the level of the map all come from the address. */
 function useRouteWorkspace() {
   const { ws, sub } = useParams();
-  const workspace = WORKSPACES.includes(ws || "") ? ws : "overview";
-  const archView = ARCH_VIEWS.includes(sub || "") ? sub : "topology";
-  return { workspace, archView, buildView: sub === "versions" ? "versions" : "files" };
+  const [params] = useSearchParams();
+  return { workspace: WORKSPACES.has(ws) ? ws : "overview", sub, at: params.get("at"), level: params.get("level"), fn: params.get("fn") };
 }
 
 function Loading() {
@@ -33,7 +41,7 @@ function Loading() {
 
 function WorkspaceContent() {
   const { workspace, viewingVersion, headVersion, viewVersion } = useWorkspace();
-  const flush = workspace === "architecture" || workspace === "build";
+  const flush = ["architecture", "build", "hld", "lld", "code"].includes(workspace);
   const banner =
     viewingVersion != null ? (
       <div className="ws-banner">
@@ -49,9 +57,13 @@ function WorkspaceContent() {
       <Suspense fallback={<Loading />}>
         {workspace === "overview" && <OverviewWorkspace />}
         {workspace === "architecture" && <ArchitectureWorkspace />}
+        {workspace === "hld" && <HldWorkspace />}
+        {workspace === "lld" && <LldWorkspace />}
+        {workspace === "tests" && <TestsWorkspace />}
         {workspace === "impact" && <ImpactWorkspace />}
         {workspace === "validate" && <ValidateWorkspace />}
         {workspace === "build" && <BuildWorkspace />}
+        {workspace === "code" && <CodeWorkspace />}
       </Suspense>
     </WorkspaceShell>
   );
@@ -59,7 +71,7 @@ function WorkspaceContent() {
 
 export function DemoWorkspacePage() {
   const { slug = "" } = useParams();
-  const { workspace, archView, buildView } = useRouteWorkspace();
+  const route = useRouteWorkspace();
   const demo = getDemo(slug);
   useEffect(() => {
     if (demo) document.title = `${demo.blueprint.project.name}, InfraMind demo`;
@@ -86,20 +98,20 @@ export function DemoWorkspacePage() {
       basePath={`/demo/${slug}`}
       headBlueprint={demo.blueprint}
       viewingVersion={null}
-      workspace={workspace}
-      archView={archView}
-      buildView={buildView}
+      {...route}
       onViewVersion={() => {}}
       onReload={async () => {}}
     >
-      <WorkspaceContent />
+      <CodeProvider>
+        <WorkspaceContent />
+      </CodeProvider>
     </WorkspaceProvider>
   );
 }
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams();
-  const { workspace, archView, buildView } = useRouteWorkspace();
+  const route = useRouteWorkspace();
   const [params, setParams] = useSearchParams();
   const v = params.get("v") ? Number(params.get("v")) : null;
   const [state, setState] = useState(null);
@@ -172,17 +184,26 @@ export function ProjectWorkspacePage() {
       headBlueprint={state.revision.blueprint}
       versionBlueprint={viewing ? version?.blueprint : null}
       viewingVersion={viewing}
-      workspace={workspace}
-      archView={archView}
-      buildView={buildView}
-      onViewVersion={n => setParams(n ? { v: String(n) } : {}, { replace: true })}
+      {...route}
+      onViewVersion={n =>
+        setParams(
+          p => {
+            const next = new URLSearchParams(p);
+            n ? next.set("v", n) : next.delete("v");
+            return next;
+          },
+          { replace: true }
+        )
+      }
       onReload={load}
       setProjectName={async name => {
         const r = await Projects.update(projectId, { name });
         setState(s => (s ? { ...s, project: { ...s.project, ...r.project } } : s));
       }}
     >
-      <WorkspaceContent />
+      <CodeProvider>
+        <WorkspaceContent />
+      </CodeProvider>
     </WorkspaceProvider>
   );
 }

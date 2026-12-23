@@ -12,6 +12,7 @@ export function languageFor(path) {
 
 function tokenizeLine(line, lang) {
   if (lang === "text") return [line];
+  if (lang === "js" && /^\s*(\/\*|\*\/|\* |\*$)/.test(line)) return [<span key="0" className="tok-com">{line}</span>];
   const out = [];
   const re =
     lang === "json"
@@ -100,3 +101,6 @@ export function highlight(code, lang, lineNumbers = false) {
     </span>
   ));
 }
+
+/** One entry for each line, for views that place the lines themselves. */
+export const highlightLines = (code, lang) => code.replace(/\n$/, "").split("\n").map(line => tokenizeLine(line, lang));

@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Braces, Send, Lock, Repeat, Gauge } from "lucide-react";
-import { HTTP_METHODS, curlFor, examplePayload, mockRequest, pathParams } from "@inframind/engine";
+import { ArrowRightLeft, Braces, Send, Lock, Repeat, Gauge } from "lucide-react";
+import { HTTP_METHODS, curlFor, examplePayload, mockRequest, pathParams, requestLogic, toOpenApi } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
+import { Implementation } from "../design/SequencesPage";
+import { Jump, Links, Says } from "../design/parts";
 import { Badge, Button, CodeBlock, EmptyState, MethodBadge, SearchInput, Tabs, Input, Textarea } from "../../components/ui";
 import { RequestJourney } from "../../components/flow/RequestJourney";
 import { cx, prettyJson } from "../../lib/format";
 import { fuzzyScore } from "../../lib/fuzzy";
+import { usePaper } from "../documents/paper";
 
 const AUTH_LABEL = { public: "Open to anyone", user: "Signed-in users", admin: "Admins only", service: "Other services only" };
 
@@ -125,8 +128,18 @@ export default function ApiExplorer() {
 }
 
 function EndpointDetail({ ep }) {
-  const { blueprint: bp, select } = useWorkspace();
+  const { blueprint: bp, select, modules } = useWorkspace();
   const [tool, setTool] = useState("try");
+  const spec = useMemo(() => toOpenApi(bp), [bp]);
+  const logic = useMemo(() => requestLogic(bp, ep, modules), [bp, ep, modules]);
+  const flows = bp.workflows.filter(w => w.transitions.some(t => t.endpoint === ep.id));
+  usePaper(
+    [
+      { name: `${ep.id.toLowerCase()}.openapi.json`, label: "This request (OpenAPI)", text: () => JSON.stringify(partOf(spec, ep), null, 2) },
+      { name: "openapi.json", label: "Whole API (OpenAPI 3.1)", text: () => JSON.stringify(spec, null, 2) }
+    ],
+    [spec, ep]
+  );
   const params = [
     ...pathParams(ep.path).map(name => ({ name, where: "path", type: "string", required: true })),
     ...ep.query.map(p => ({ ...p, where: "query" }))
@@ -163,6 +176,9 @@ function EndpointDetail({ ep }) {
           <button className="link-btn" onClick={() => select(ep.id, { focus: false })}>
             What depends on this
           </button>
+          <Jump icon={ArrowRightLeft} to={["lld", "sequences", { at: ep.id }]}>
+            Sequence diagram
+          </Jump>
         </div>
       </header>
       <section className="ep-route" aria-label="Where this request goes">
@@ -187,6 +203,12 @@ function EndpointDetail({ ep }) {
           )}
           {reqExample != null && reqExample !== "" && <CodeBlock title="Body" lang="json" code={prettyJson(reqExample)} maxHeight={300} />}
           {!params.length && (reqExample == null || reqExample === "") && <p className="muted">Nothing but the address.</p>}
+          {logic.validation.length > 0 && (
+            <>
+              <h3>What is checked first</h3>
+              <Says items={logic.validation} hide={[ep.id]} />
+            </>
+          )}
           {ep.collections.length > 0 && (
             <>
               <h3>Data it touches</h3>
@@ -197,10 +219,16 @@ function EndpointDetail({ ep }) {
               </div>
             </>
           )}
+          {flows.length > 0 && (
+            <>
+              <h3>Flows it moves on</h3>
+              <Links ids={flows.map(f => f.id)} />
+            </>
+          )}
           <h3>What comes back</h3>
           <Responses responses={ep.responses} />
         </section>
-        <section className="console" data-theme="dark" aria-label="Console">
+        <section className="console" aria-label="Console">
           <Tabs
             value={tool}
             onChange={setTool}
@@ -212,8 +240,17 @@ function EndpointDetail({ ep }) {
           {tool === "try" ? <TryIt ep={ep} bp={bp} /> : <CodeBlock title="Run this in a terminal" lang="sh" code={curlFor(ep)} />}
         </section>
       </div>
+      <section className="ep-code" aria-label="In the code">
+        <Implementation ep={ep} />
+      </section>
     </div>
   );
+}
+
+/** The OpenAPI document cut down to one request, still valid on its own. */
+function partOf(spec, ep) {
+  const path = Object.keys(spec.paths).find(p => spec.paths[p][ep.method.toLowerCase()]?.["x-inframind-id"] === ep.id);
+  return path ? { ...spec, paths: { [path]: { [ep.method.toLowerCase()]: spec.paths[path][ep.method.toLowerCase()] } } } : spec;
 }
 
 const tone = status => (status < 300 ? "ok" : status < 500 ? "bad" : "err");

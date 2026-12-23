@@ -17,7 +17,7 @@ import {
   LogOut,
   Menu
 } from "lucide-react";
-import { Logo } from "../components/common";
+import { Logo, MotionButton } from "../components/common";
 import { Button, Dropdown, IconButton, Spinner } from "../components/ui";
 import { useAuth, useTheme } from "../context/AppContext";
 import { useCommandPalette } from "../components/CommandPalette";
@@ -32,6 +32,7 @@ const DEMO = DEMOS[1].blueprint;
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false);
   const { user } = useAuth();
+  const { theme, toggle } = useTheme();
   useEffect(() => {
     const h = () => setScrolled(window.scrollY > 8);
     window.addEventListener("scroll", h, { passive: true });
@@ -48,6 +49,10 @@ export function PublicLayout() {
           <Link to="/docs">Documentation</Link>
         </nav>
         <div className="right">
+          <MotionButton />
+          <IconButton className="hide-sm" label={theme === "dark" ? "Light theme" : "Dark theme"} onClick={toggle}>
+            {theme === "dark" ? <Sun /> : <Moon />}
+          </IconButton>
           {user ? (
             <Link to="/app" className="btn btn-primary">
               Open my projects
@@ -103,7 +108,7 @@ function Footer() {
       </div>
       <div className="footer-name" aria-hidden>
         <svg viewBox="0 0 1200 176" preserveAspectRatio="xMidYMax meet">
-          <path className="footer-wire" d="M-20 40C180 210 330 -40 560 84S960 210 1220 30" />
+          <path className="footer-wire" pathLength="1" d="M-20 40C180 210 330 -40 560 84S960 210 1220 30" />
           <text x="600" y="172" textAnchor="middle" textLength="1160" lengthAdjust="spacingAndGlyphs">
             InfraMind
           </text>
@@ -125,7 +130,7 @@ export function AuthLayout({ children }) {
         <Logo />
         <SystemDrawing bp={DEMO} mode="LR" plot traffic />
         <div>
-          <h2 className="display">Plug it together before you build it.</h2>
+          <h2 className="display">See how it fits before you build it.</h2>
           <p>Describe an app and get its parts, data, API and flows, already connected and checked for mistakes.</p>
         </div>
       </aside>

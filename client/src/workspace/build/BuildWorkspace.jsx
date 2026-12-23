@@ -20,6 +20,7 @@ import {
   toMermaidState,
   toWorkflowDefinitions,
   toScaffold,
+  designFiles,
   diffBlueprints,
   redactSecrets
 } from "@inframind/engine";
@@ -41,6 +42,7 @@ export function buildFiles(bp) {
     { path: "diagrams/topology.mmd", content: toMermaidTopology(bp) },
     { path: "diagrams/er.mmd", content: toMermaidER(bp) },
     ...bp.workflows.map(wf => ({ path: `diagrams/workflows/${wf.id.toLowerCase()}.mmd`, content: toMermaidState(wf) })),
+    ...designFiles(bp),
     { path: "workflows/definitions.json", content: JSON.stringify(toWorkflowDefinitions(bp), null, 2) },
     ...bp.collections.map(c => ({ path: `schemas/${c.name}.js`, content: toMongooseModel(c, bp) })),
     ...toScaffold(bp).map(f => ({ path: `scaffold/${f.path}`, content: f.content }))

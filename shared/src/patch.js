@@ -92,6 +92,16 @@ function cascadeRemoval(bp, collection, id) {
   if (collection === "endpoints") {
     for (const wf of bp.workflows || []) for (const t of wf.transitions || []) if (t.endpoint === id) t.endpoint = null;
   }
+  const modules = bp.modules || [];
+  if (collection === "components") {
+    // Modules live inside a component, so they go with it.
+    const gone = new Set(modules.filter(m => m.component === id).map(m => m.id));
+    if (gone.size) bp.modules = modules.filter(m => !gone.has(m.id)).map(m => ({ ...m, dependsOn: m.dependsOn.filter(x => !gone.has(x)) }));
+  }
+  if (collection === "collections") for (const m of modules) m.collections = dropFrom(m.collections);
+  if (collection === "modules") for (const m of modules) m.dependsOn = dropFrom(m.dependsOn);
+  // A method that answered a request that no longer exists has nothing left to describe.
+  if (collection === "endpoints") for (const m of modules) if ((m.methods || []).some(x => x.endpoint === id)) m.methods = m.methods.filter(x => x.endpoint !== id);
   if (collection === "actors") {
     for (const wf of bp.workflows || []) if (wf.actor === id) wf.actor = null;
   }

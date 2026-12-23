@@ -1,11 +1,12 @@
 /**
  * Staged AI generation pipeline.
  *
- * Eight real stages, each saved to the generation_runs collection and streamed
- * to the browser over SSE. Stages 1 to 6 are separate model calls that build on
- * each other's output; 6 also runs deterministic assembly; 7 is the compiler;
- * 8 seals an immutable revision. If a stage fails the run fails: there is no
- * fallback that makes up a blueprint.
+ * Nine real stages, each saved to the generation_runs collection and streamed
+ * to the browser over SSE. Stages 1 to 7 are separate model calls that build on
+ * each other's output, each followed by deterministic assembly; 8 is the
+ * compiler; 9 seals an immutable revision. If a stage fails the run fails: there
+ * is no fallback that makes up a blueprint. Only the written detail of stage 7
+ * may be missing, because the design is complete without it, and the log says so.
  *
  * A run survives its server. Every finished stage is saved as a checkpoint, and
  * the server working on a run holds a lease that it keeps renewing. When the
@@ -15,13 +16,14 @@
  */
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import { compile, redactSecrets } from "@inframind/engine";
+import { compile, redactSecrets, stampModules } from "@inframind/engine";
 import { config } from "../config.js";
 import { GenerationRun, Project } from "../models/index.js";
 import { HttpError } from "../lib/http.js";
 import { chatJson, AiError } from "./ai/openrouter.js";
 import * as P from "./ai/prompts.js";
 import { assembleAnalysis, assembleDomains, assembleComponents, assembleCollections, assembleEndpoints, assembleBehaviour, finalizeBlueprint } from "./assemble.js";
+import { pickTargets, writeDesign } from "./design.js";
 import { createRevision } from "./revisions.js";
 import { logActivity } from "./activity.js";
 
@@ -32,6 +34,7 @@ export const STAGES = [
   { id: "database", label: "Database Modeling" },
   { id: "api", label: "API Contract Generation" },
   { id: "architecture", label: "Architecture Construction" },
+  { id: "design", label: "Implementation Design" },
   { id: "validation", label: "Consistency Validation" },
   { id: "compile", label: "Blueprint Compilation" }
 ];
@@ -157,7 +160,10 @@ export async function resumeGeneration(run) {
 }
 
 /** Everything that did not finish goes back to waiting. What it already cost stays on the record. */
-const rewind = (stages) => stages.map(s => {
+const rewind = (stages) => STAGES.map(known => {
+  // Stages that were added since this run started are still to come.
+  const s = stages.find(x => x.id === known.id);
+  if (!s) return { ...known, status: "pending" };
   const { startedAt, finishedAt, detail, ...rest } = s.toObject?.() || s;
   return s.status === "completed" && !LOCAL_STAGES.includes(s.id) ? { ...rest, startedAt, finishedAt, detail } : { ...rest, status: "pending" };
 });
@@ -309,6 +315,27 @@ async function execute(run, signal) {
       for (const n of notes.slice(0, 20)) await log("architecture", "warn", n);
       if (notes.length > 20) await log("architecture", "warn", `…and ${notes.length - 20} more normalisation notes.`);
       return `${bp.workflows.length} workflows, ${bp.tests.length} tests${notes.length ? `, ${notes.length} references normalised` : ""}`;
+    });
+
+    await stage("design", async () => {
+      // The derived design needs every default in place, so it is read from the finished blueprint.
+      const whole = finalizeBlueprint(bp);
+      const targets = pickTargets(whole);
+      if (!targets.length) return "Nothing here needs more detail";
+      const count = targets.reduce((n, t) => n + t.functions.length, 0);
+      await log("design", "info", `Writing steps, edge cases and rollback for ${count} functions in ${targets.length} modules…`);
+      const dropped = [];
+      try {
+        bp.modules = await writeDesign(o => ask({ ...o, maxTokens: Math.max(config.OPENROUTER_MAX_TOKENS, 8000) }), whole, targets, dropped);
+      } catch (err) {
+        if (!(err instanceof AiError) || signal.aborted) throw err;
+        bp.modules = [];
+        await log("design", "warn", `${err.message} The design is saved without written detail. You can ask for it later under Low-level design.`);
+        return "No written detail";
+      }
+      bp.modules = stampModules({ ...whole, modules: bp.modules }).modules;
+      for (const n of dropped.slice(0, 10)) await log("design", "warn", n);
+      return `${bp.modules.reduce((n, m) => n + m.methods.length, 0)} functions described in ${bp.modules.length} modules`;
     });
 
     let final;

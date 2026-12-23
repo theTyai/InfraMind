@@ -103,9 +103,19 @@ export const Projects = {
   change: (id, cid) => api(`/api/projects/${id}/changes/${cid}`),
   proposeAi: (id, prompt) => send(`/api/projects/${id}/changes`, { mode: "ai", prompt }),
   proposeOps: (id, mode, title, ops) => send(`/api/projects/${id}/changes`, { mode, title, ops }),
+  /** Asks the AI to write the implementation detail of these modules. Comes back as a change to look at. */
+  proposeDesign: (id, modules) => send(`/api/projects/${id}/changes`, { mode: "design", modules }),
   accept: (id, cid) => send(`/api/projects/${id}/changes/${cid}/accept`),
   reject: (id, cid) => api(`/api/projects/${id}/changes/${cid}/reject`, { method: "POST" }),
-  compile: id => api(`/api/projects/${id}/compile`)
+  compile: id => api(`/api/projects/${id}/compile`),
+  /** What you changed in the generated code, and what your last recorded run said. */
+  code: id => api(`/api/projects/${id}/code`),
+  saveFile: (id, body) => api(`/api/projects/${id}/code/file`, { method: "PUT", body }),
+  dropFile: (id, path) => api(`/api/projects/${id}/code/file?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
+  saveRun: (id, record) => api(`/api/projects/${id}/code/run`, { method: "PUT", body: { record } }),
+  dropRun: id => api(`/api/projects/${id}/code/run`, { method: "DELETE" }),
+  /** Asks the AI for one function. It comes back checked, and is saved only if you say so. */
+  draftFunction: (id, body) => send(`/api/projects/${id}/code/draft`, body)
 };
 
 export const Workspace = {

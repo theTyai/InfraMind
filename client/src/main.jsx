@@ -12,7 +12,10 @@ import "./styles/bench.css";
 import "./styles/app.css";
 import "./styles/landing.css";
 import "./styles/workspace.css";
+import "./styles/workbench.css";
+import "./styles/diagram.css";
 import "./styles/making.css";
+import "./styles/documents.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 
 /** Geometry shared by the interactive map, the still drawings and the image export. */
-export const NODE_W = 168;
-export const NODE_H = 116;
+export const NODE_W = 180;
+export const NODE_H = 62;
 
 const TIER = {
   frontend: 0,
@@ -20,7 +20,7 @@ const TIER = {
 const TIER_LABELS = ["What people use", "Entry point", "Services", "Background work", "Storage", "Outside services"];
 
 export function layoutDrawing(bp, mode, opts = {}) {
-  const { nodeW = NODE_W, nodeH = NODE_H, rankGap = mode === "TB" ? 70 : 84, nodeGap = 34 } = opts;
+  const { nodeW = NODE_W, nodeH = NODE_H, rankGap = mode === "TB" ? 62 : 58, nodeGap = 28 } = opts;
   const nodes = {};
   const edges = {};
   const columns = [];
@@ -116,7 +116,7 @@ export function routePath(points, mode) {
   const across = mode !== "TB";
   const last = points.length - 1;
   const reach = Math.hypot(points[last].x - points[0].x, points[last].y - points[0].y);
-  const slack = Math.min(16, reach * 0.045);
+  const slack = Math.min(6, reach * 0.02);
   const pts = points.map((p, i) => (across && i > 0 && i < last ? { x: p.x, y: p.y + slack } : p));
   const pull = (a, b) => Math.min(90, Math.max(26, (across ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y)) * 0.55));
   const lean = pts.map((p, i) => {
@@ -162,11 +162,11 @@ export const routeMiddle = points => {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 };
 
-/** Cable colours. The stripe tells them apart without colour. */
+/** What each kind of connection looks like. `stripe` lists the gaps cut out of the line: gap, dash, gap, dash. */
 export const LINE_STYLE = {
-  http: { color: "--c-request", label: "Request" },
-  database: { color: "--c-data", label: "Reads or writes data", stripe: "14 7" },
-  event: { color: "--c-event", label: "Background event", stripe: "5 7" },
-  auth: { color: "--c-auth", label: "Sign-in check", stripe: "2 9" },
-  dataflow: { color: "--c-flow", label: "Data transfer", stripe: "14 5 2 5" }
+  http: { color: "--line", label: "Request" },
+  database: { color: "--line", label: "Reads or writes data", stripe: "4 14" },
+  event: { color: "--line", label: "Background event", stripe: "5 6" },
+  auth: { color: "--line-quiet", label: "Sign-in check", stripe: "4 2.5" },
+  dataflow: { color: "--line-quiet", label: "Data transfer", stripe: "4 14 4 3" }
 };

@@ -3,14 +3,17 @@ import { AlertTriangle, GitCompare, Package, Play, XCircle } from "lucide-react"
 import { useWorkspace } from "../WorkspaceContext";
 import { Ref } from "../Ref";
 import { SystemDrawing } from "../../components/Bench";
+import { Count } from "../../components/Count";
 import { Reveal } from "../../components/Motion";
 import { Badge, Button, Dial, Tabs } from "../../components/ui";
 import { Projects } from "../../lib/api";
 import { cx, healthReading, plural, timeAgo } from "../../lib/format";
 import { nextSteps } from "./nextSteps";
+import { DesignDocuments } from "./DesignDocuments";
+import { usePaper } from "../documents/paper";
 
 /** The compiler's rule groups in a word or two. */
-const SUITE = { graph: "Connections", trace: "Requirements", api: "API", data: "Data", flow: "Flows", sec: "Security" };
+const SUITE = { graph: "Connections", trace: "Requirements", api: "API", data: "Data", flow: "Flows", sec: "Security", design: "Design documents" };
 const PRIORITY = { must: "Must have", should: "Should have", could: "Nice to have" };
 const STEP_ICON = { flow: Play, change: GitCompare, files: Package };
 
@@ -18,6 +21,7 @@ export default function OverviewWorkspace() {
   const { blueprint: bp, stats, report, go, select } = useWorkspace();
   const p = bp.project;
   const steps = useMemo(() => nextSteps(bp, report), [bp, report]);
+  usePaper([{ name: "blueprint.json", label: "Whole blueprint (JSON)", text: () => JSON.stringify(bp, null, 2) }], [bp]);
   const sizes = [
     ["part", stats.components, "architecture", "topology"],
     ["collection", stats.collections, "architecture", "database"],
@@ -35,13 +39,15 @@ export default function OverviewWorkspace() {
           <div className="ov-sizes">
             {sizes.map(([word, n, ws, sub]) => (
               <button key={word} onClick={() => go(ws, sub)}>
-                <b>{n}</b> {plural(n, word).replace(/^\d+ /, "")}
+                <Count value={n} /> {plural(n, word).replace(/^\d+ /, "")}
               </button>
             ))}
           </div>
         </div>
         <Health report={report} onOpen={() => go("validate")} />
       </section>
+
+      <DesignDocuments />
 
       <section className="ov-next" aria-label="What to do next">
         <h2>Do next</h2>
@@ -94,7 +100,7 @@ export default function OverviewWorkspace() {
 function Health({ report, onOpen }) {
   const { errors, warnings, passed, evaluated } = report.counts;
   return (
-    <div className="ov-health" data-theme="dark">
+    <div className="ov-health">
       <Dial value={healthReading(report.counts)} width="100%" />
       <h2>{errors ? `${plural(errors, "problem")} to fix` : warnings ? "Sound, with a few loose ends" : "Everything holds together"}</h2>
       <p>

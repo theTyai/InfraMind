@@ -128,6 +128,28 @@ export default {
       requirements: ["REQ-4", "REQ-5"]
     }
   ],
+  modules: [
+    {
+      id: "MOD-orders-checkout-service", name: "CheckoutService", layer: "service", component: "CMP-orders", source: "specified",
+      responsibility: "Turns a cart into an order: reserves stock, starts the payment and saves both.",
+      rules: [
+        "The price in the order is the price at checkout, even if the product changes later.",
+        "Stock is reserved before the payment starts, and released if the payment never arrives.",
+        "The order stays pending until Stripe confirms the payment. The browser is never trusted for that."
+      ],
+      patterns: [{ name: "Saga", why: "Stock, payment and order live in different services, so each step has a step that takes it back." }],
+      methods: [
+        {
+          name: "checkout", endpoint: "EP-9",
+          steps: ["Return the saved answer if this Idempotency-Key was used before", "Load the cart and work out the total from current prices", "Reserve stock for every item", "Create the payment intent with the order ID attached", "Save the order as pending and the payment next to it", "Answer with the client secret"],
+          concurrency: "Stock is reserved with an update that only matches while enough is left, so two shoppers cannot buy the last item. A repeated Idempotency-Key gets the first answer.",
+          transaction: "The order and the payment are saved in one MongoDB transaction. Stock is not part of it, because the Catalog Service owns it.",
+          rollback: "If the payment intent or the save fails, release the reserved stock. If the release fails too, the 30 minute timeout does it.",
+          edgeCases: ["The payment succeeds but the webhook is late. The order stays pending until it arrives or the regular check against Stripe finds it."]
+        }
+      ]
+    }
+  ],
   tests: [
     { id: "TST-1", name: "Search returns only active products with facets", kind: "integration", covers: ["EP-3", "REQ-1"], steps: ["Seed active and archived products", "GET /api/products?q=mug", "Expect only active items"] },
     { id: "TST-2", name: "Checkout is idempotent under retry", kind: "integration", covers: ["EP-9", "REQ-8"], steps: ["POST /api/checkout with key K", "Repeat with key K", "Expect one order and one payment intent"] },

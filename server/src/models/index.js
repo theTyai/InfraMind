@@ -213,3 +213,25 @@ const activitySchema = new Schema({
 activitySchema.index({ owner: 1, createdAt: -1 });
 activitySchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 180 });
 export const Activity = models.Activity || model("Activity", activitySchema, "activities");
+
+// ─── code ───────────────────────────────────────────────────────────────────
+/** A generated file a developer changed. `base` is the generated text the change started from. */
+const codeEditSchema = new Schema({
+  project: { type: ObjectId, ref: "Project", required: true },
+  owner: { type: ObjectId, ref: "User", required: true, index: true },
+  path: { type: String, required: true },
+  content: { type: String, default: "" },
+  base: { type: String, default: "" },
+  version: { type: Number, required: true },
+  problem: { type: String, default: "" }
+}, { timestamps: true });
+codeEditSchema.index({ project: 1, path: 1 }, { unique: true });
+export const CodeEdit = models.CodeEdit || model("CodeEdit", codeEditSchema, "code_edits");
+
+/** The last recorded run of a project's build and tests, as the developer's computer wrote it. */
+const codeRunSchema = new Schema({
+  project: { type: ObjectId, ref: "Project", required: true, unique: true },
+  owner: { type: ObjectId, ref: "User", required: true, index: true },
+  record: { type: String, required: true }
+}, { timestamps: true });
+export const CodeRun = models.CodeRun || model("CodeRun", codeRunSchema, "code_runs");

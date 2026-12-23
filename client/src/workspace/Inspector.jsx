@@ -3,8 +3,12 @@ import { X, AlertTriangle, XCircle, Info, KeyRound, Link2, Lock, Repeat, Gauge, 
 import { itemStanding, neighbourhood } from "@inframind/engine";
 import { useWorkspace } from "./WorkspaceContext";
 import { Ref, ITEM_LABEL } from "./Ref";
+import { Links, Source } from "./design/parts";
 import { KIND_LABEL } from "../components/common";
-import { PartPicture } from "../components/flow/PartArt";
+import { LayerIcon, LAYER_ONE } from "../components/diagram/LayerIcon";
+import { TechIcon } from "../components/diagram/TechIcon";
+import { DocumentLinks } from "./DocumentLinks";
+import { InCode } from "./documents/InCode";
 import { Badge, Button, IconButton, MethodBadge } from "../components/ui";
 import { plainMessage } from "../lib/format";
 
@@ -26,10 +30,13 @@ export function Inspector() {
     <div className="inspector">
       <div className="insp-head">
         <div className="grow">
-          {node.collection === "components" && <PartPicture kind={a.kind} size={118} />}
-          <div className="insp-kind">{node.collection === "components" ? KIND_LABEL[a.kind] : ITEM_LABEL[node.collection].one}</div>
-          <h3 className={node.collection === "endpoints" ? "mono" : undefined}>
-                        {node.collection === "endpoints" && <MethodBadge method={a.method} />}
+          <div className="insp-kind">
+            {node.collection === "components" && <TechIcon technology={a.technology} kind={a.kind} size={15} />}
+            {node.collection === "modules" && <LayerIcon layer={a.layer} />}
+            {node.collection === "components" ? KIND_LABEL[a.kind] : node.collection === "modules" ? `Module, ${LAYER_ONE[a.layer]}` : ITEM_LABEL[node.collection].one}
+          </div>
+          <h3 className={["endpoints", "modules"].includes(node.collection) ? "mono" : undefined}>
+            {node.collection === "endpoints" && <MethodBadge method={a.method} />}
             <span>{node.collection === "endpoints" ? a.path : node.name}</span>
           </h3>
         </div>
@@ -50,6 +57,7 @@ export function Inspector() {
         ))}
 
         {node.collection === "components" && <ComponentDetails c={a} />}
+        {node.collection === "modules" && <ModuleDetails m={a} Link={Link} />}
         {node.collection === "connections" && <ConnectionDetails c={a} Link={Link} />}
         {node.collection === "collections" && <CollectionDetails c={a} Link={Link} />}
         {node.collection === "endpoints" && <EndpointDetails e={a} Link={Link} />}
@@ -62,29 +70,19 @@ export function Inspector() {
 
         {uses.length > 0 && (
           <Section title="It relies on">
-            <div className="refs">
-              {uses.map(id => (
-                <Link key={id} id={id} />
-              ))}
-            </div>
+            <Links ids={uses} most={8} navigate />
           </Section>
         )}
-        <Section title="Relies on it">
-          {usedBy.length === 0 ? (
-            <p className="muted">Nothing. You can change it without affecting anything else.</p>
-          ) : (
-            <div className="refs">
-              {usedBy.map(id => (
-                <Link key={id} id={id} />
-              ))}
-            </div>
-          )}
+        <Section title={usedBy.length ? `Relies on it (${usedBy.length})` : "Relies on it"}>
+          {usedBy.length === 0 ? <p className="muted">Nothing. You can change it without affecting anything else.</p> : <Links ids={usedBy} most={8} navigate />}
           {indirect.length > 0 && (
             <p className="muted">
               {indirect.length} more {indirect.length === 1 ? "item is" : "items are"} affected indirectly.
             </p>
           )}
         </Section>
+        <DocumentLinks id={selection} />
+        {!["actors", "assumptions", "risks", "roadmap"].includes(node.collection) && <InCode id={selection} most={5} />}
       </div>
       <div className="insp-foot">
         <Button block icon={<GitCompare />} onClick={() => go("impact")}>
@@ -132,6 +130,33 @@ function ComponentDetails({ c }) {
           </ul>
         </Section>
       )}
+    </>
+  );
+}
+function ModuleDetails({ m }) {
+  const { go } = useWorkspace();
+  return (
+    <>
+      <p className="insp-desc">{m.responsibility}</p>
+      <KV k="File" v={<code>{m.file}</code>} />
+      <KV k="Origin" v={<Source of={m.source} />} />
+      {m.outdated.length > 0 && <KV k="Written detail" v={<Badge tone="warning">Older than the design</Badge>} />}
+      {m.methods.length > 0 && (
+        <Section title={`Functions (${m.methods.length})`}>
+          <ul className="insp-functions">
+            {m.methods.map(x => (
+              <li key={x.name}>
+                <code>
+                  <b>{x.name}</b>({x.params.join(", ")})
+                </code>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <Button size="sm" onClick={() => go("lld", "modules", { at: m.id })}>
+        Open module
+      </Button>
     </>
   );
 }

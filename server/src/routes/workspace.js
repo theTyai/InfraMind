@@ -61,8 +61,8 @@ router.get("/ai/estimate", async (req, res) => {
     GenerationRun.find({ owner: req.userId, status: "succeeded", "usage.promptTokens": { $gt: 0 } }, { usage: 1 }).sort({ createdAt: -1 }).limit(10).lean()
   ]);
   const past = runs.length > 0;
-  const promptTokens = past ? median(runs.map(r => r.usage.promptTokens)) : Math.round(6 * (700 + characters / 4) + 6000);
-  const completionTokens = past ? median(runs.map(r => r.usage.completionTokens)) : 12_000;
+  const promptTokens = past ? median(runs.map(r => r.usage.promptTokens)) : Math.round(7 * (700 + characters / 4) + 6000);
+  const completionTokens = past ? median(runs.map(r => r.usage.completionTokens)) : 14_000;
   res.json({
     basis: past ? "history" : "rough", promptTokens, completionTokens,
     models: config.models.map(id => {

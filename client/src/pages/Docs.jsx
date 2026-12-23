@@ -9,8 +9,8 @@ const SECTIONS = [
       <>
         <p>
           Create an account, press <strong>New blueprint</strong> and describe the application you want to build: who uses it, the core
-          features, expected scale and any constraints. InfraMind runs an eight-stage pipeline (requirement analysis, domain identification,
-          component discovery, database modeling, API contract generation, architecture construction, consistency validation and blueprint
+          features, expected scale and any constraints. InfraMind runs a nine-stage pipeline (requirement analysis, domain identification,
+          component discovery, database modeling, API contract generation, architecture construction, implementation design, consistency validation and blueprint
           compilation) and streams each stage to your screen as it happens.
         </p>
         <p>
@@ -29,25 +29,38 @@ const SECTIONS = [
     title: "Finding your way around",
     body: (
       <>
-        <p>Every blueprint opens with a menu on the left. Click anything in it to see its details on the right.</p>
+        <p>Every blueprint opens with its pages on the left. What you open becomes a tab in the middle, and details of the item you pick are on the right. A tab in italics is replaced by the next page. Double-click it to keep it.</p>
         <ul>
           <li>
             <strong>Overview</strong>: the whole system on one page, what to do next, and the requirements, decisions, risks and roadmap.
           </li>
           <li>
-            <strong>System map, Data, API and Flows</strong>: the design itself. You can try any endpoint against a mock and step through any
-            flow.
+            <strong>System map</strong>: the system at five levels, from its surroundings down to the modules inside one part. Double-click a
+            part to look inside it, drag to rearrange, or follow one request.
           </li>
           <li>
-            <strong>Checks</strong>: problems found by fixed rules. Suggested fixes are always shown to you first and never applied on their
+            <strong>High-level design</strong>: thirteen sections, from a one-page summary to the risks, with links into the code.
+          </li>
+          <li>
+            <strong>Modules, class, sequence and state diagrams</strong>: the low-level design, down to the steps, errors and rollback of a
+            single function. Every statement says whether it is specified, inferred, recommended or not yet defined.
+          </li>
+          <li>
+            <strong>Data, API contracts and Workflows</strong>: you can try any endpoint against a mock and step through any workflow.
+          </li>
+          <li>
+            <strong>Testing</strong>: what is covered, what is not, and the workflow runs.
+          </li>
+          <li>
+            <strong>Compiler</strong>: problems found by fixed rules. Suggested fixes are always shown to you first and never applied on their
             own.
           </li>
           <li>
-            <strong>Try a change</strong>: describe a change or pick items, and see what it affects before anything is saved. Accepting it
+            <strong>Change impact</strong>: describe a change or pick items, and see what it affects before anything is saved. Accepting it
             saves a new version.
           </li>
           <li>
-            <strong>Files</strong>: OpenAPI 3.1, Mongoose models, Mermaid diagrams, flow definitions and a MERN starter project.
+            <strong>Files</strong>: OpenAPI 3.1, Mongoose models, design documents, Mermaid diagrams, flow definitions and a MERN starter project.
           </li>
           <li>
             <strong>Versions</strong>: every saved version, with compare and bring back.
@@ -56,7 +69,8 @@ const SECTIONS = [
         <p>
           Press <kbd className="kbd">Ctrl</kbd> <kbd className="kbd">K</kbd> (or <kbd className="kbd">⌘</kbd> <kbd className="kbd">K</kbd>)
           to search. <kbd className="kbd">Alt</kbd> with a number from 1 to 9 opens a page, and <kbd className="kbd">Ctrl</kbd>{" "}
-          <kbd className="kbd">B</kbd> lists every item.
+          <kbd className="kbd">B</kbd> hides the side panel. <kbd className="kbd">Ctrl</kbd> <kbd className="kbd">J</kbd> shows problems and
+          compiler output, and <kbd className="kbd">Alt</kbd> <kbd className="kbd">W</kbd> closes a tab.
         </p>
       </>
     )

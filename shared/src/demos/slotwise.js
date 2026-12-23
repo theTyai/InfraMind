@@ -105,6 +105,34 @@ export default {
       requirements: ["REQ-4"]
     }
   ],
+  modules: [
+    {
+      id: "MOD-api-booking-service", name: "BookingService", layer: "service", component: "CMP-api", source: "specified",
+      responsibility: "Holds, confirms, moves and cancels appointments. It is the only code that changes a booking's status.",
+      rules: [
+        "A slot belongs to one booking at a time, and a hold counts as a booking.",
+        "A hold ends after 10 minutes unless it is confirmed.",
+        "All times are stored in UTC and shown in the time zone of the business."
+      ],
+      patterns: [{ name: "Reserve, then confirm", why: "The slot is taken before the client pays, so nobody pays for a slot that is already gone." }],
+      methods: [
+        {
+          name: "createBooking", endpoint: "EP-4",
+          steps: ["Work out endUtc from the length of the service", "Set holdExpiresAt to 10 minutes from now", "Insert the booking with status held", "Turn a duplicate key error into a 409", "Schedule the job that ends the hold"],
+          concurrency: "The unique index on staffId and startUtc decides. Both requests may insert, one succeeds, and the other gets a duplicate key error. There is no lock to release.",
+          transaction: "None. The hold is one document, so MongoDB saves it completely or not at all.",
+          rollback: "If the job cannot be scheduled, the hold still ends: confirming checks holdExpiresAt itself."
+        },
+        {
+          name: "confirmBooking", endpoint: "EP-5",
+          steps: ["Load the booking and check that the hold has not ended", "Create the deposit intent if the business asks for one", "Set the status to confirmed, but only where it is still held", "Schedule the reminder for 24 hours before the start"],
+          edgeCases: ["The hold ends while the payment is running. The update finds no held booking, so the deposit is refunded."],
+          concurrency: "The update asks for status held, so confirming twice changes the booking once.",
+          rollback: "Refund the deposit if the booking could not be confirmed."
+        }
+      ]
+    }
+  ],
   tests: [
     { id: "TST-1", name: "Concurrent holds on one slot: exactly one wins", kind: "integration", covers: ["EP-4", "REQ-2"], steps: ["Fire 20 parallel POST /api/bookings for the same slot", "Expect 1×201 and 19×409"] },
     { id: "TST-2", name: "Availability respects DST change", kind: "unit", covers: ["EP-3", "REQ-7", "REQ-1"], steps: ["Business in Europe/London", "Query the Sunday DST switches", "Expect no missing or duplicate 09:00 slot"] },

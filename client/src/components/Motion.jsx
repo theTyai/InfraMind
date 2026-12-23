@@ -1,17 +1,16 @@
 import { createContext, useContext, useId } from "react";
 import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
-import { useInView } from "../lib/motion";
+import { useInView, useMotionPaused } from "../lib/motion";
 import { cx } from "../lib/format";
 
 /**
- * The motion system. Things on the bench are plugged in, so they arrive with a
- * small overshoot and settle. Panels slide on a calm spring. Text only rises a
- * little. Page content arrives with plain CSS (`arrive`, `reveal`), so it is
+ * The motion system. Drawings carry a signal that sweeps through them by itself
+ * (`lib/sweep`). Parts and panels move on calm springs. Text only rises a little. Page content arrives with plain CSS (`arrive`, `reveal`), so it is
  * there even if this code never loads; springs are for things people touch.
  */
 export const SPRING = {
-  plug: { type: "spring", stiffness: 420, damping: 24, mass: 0.9 },
+  plug: { type: "spring", stiffness: 380, damping: 32 },
   panel: { type: "spring", stiffness: 340, damping: 36 },
   mark: { type: "spring", stiffness: 520, damping: 38 },
   loose: { type: "spring", stiffness: 70, damping: 9, mass: 0.8 }
@@ -19,11 +18,12 @@ export const SPRING = {
 
 const features = () => import("../lib/motionFeatures").then(x => x.default);
 
-/** Wraps the app once. Movement follows the visitor's reduced motion setting. */
+/** Wraps the app once. Movement follows the visitor's system setting and the pause button. */
 export function MotionRoot({ children }) {
+  const paused = useMotionPaused();
   return (
     <LazyMotion features={features}>
-      <MotionConfig reducedMotion="user" transition={SPRING.panel}>
+      <MotionConfig reducedMotion={paused ? "always" : "user"} transition={SPRING.panel}>
         {children}
       </MotionConfig>
     </LazyMotion>

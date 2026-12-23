@@ -15,6 +15,9 @@ export const EDGE_KINDS = {
   uses_data: { label: "reads/writes", weak: false },
   references: { label: "references", weak: false },
   uses_endpoint: { label: "invokes", weak: false },
+  part_of: { label: "part of", weak: false },
+  handles: { label: "handles", weak: false },
+  uses_module: { label: "uses", weak: false },
   performed_by: { label: "performed by", weak: true },
   implements: { label: "implements", weak: true },
   covers: { label: "verifies", weak: true }
@@ -79,6 +82,12 @@ export function buildGraph(bp) {
     for (const t of wf.transitions || []) {
       if (t.endpoint && !seen.has(t.endpoint)) { seen.add(t.endpoint); add(wf.id, t.endpoint, "uses_endpoint"); }
     }
+  }
+  for (const mod of bp.modules || []) {
+    if (mod.component) add(mod.id, mod.component, "part_of");
+    for (const col of mod.collections || []) add(mod.id, col, "uses_data");
+    for (const other of mod.dependsOn || []) add(mod.id, other, "uses_module");
+    for (const m of mod.methods || []) if (m.endpoint) add(mod.id, m.endpoint, "handles");
   }
   for (const t of bp.tests || []) for (const target of t.covers || []) add(t.id, target, "covers");
 

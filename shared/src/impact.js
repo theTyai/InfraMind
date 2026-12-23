@@ -10,7 +10,8 @@
  *  - the compiler verdict before and after, and which findings the change
  *    introduces or resolves,
  *  - what breaks for existing callers, records and flows, field by field, and
- *    which collections, endpoints, workflows, screens and tests are involved.
+ *    which collections, endpoints, workflows, screens and tests are involved,
+ *  - which modules, diagrams and design sections change or need another look.
  * Nothing is persisted here; callers decide whether to accept.
  */
 import { buildGraph, walk, artifactName } from "./graph.js";
@@ -18,6 +19,7 @@ import { applyPatch, touchedIds } from "./patch.js";
 import { diffBlueprints, describeDiff } from "./diff.js";
 import { compile, summarize } from "./compiler.js";
 import { analyzeBreaking } from "./breaking.js";
+import { analyzeDesignChange } from "./design/documents.js";
 
 export function analyzeImpact(base, ops) {
   const proposed = applyPatch(base, ops);
@@ -82,6 +84,7 @@ export function analyzeBlueprintChange(base, proposed, ops = null) {
     impact: { direct, transitive, potential, total: direct.length + transitive.length + potential.length },
     compiler: { before: summarize(before), after: summarize(after), introduced, resolved, report: after },
     ...consequences,
+    design: analyzeDesignChange(base, proposed, changedSet),
     risk
   };
 }

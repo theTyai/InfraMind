@@ -6,7 +6,7 @@ import { AnimatePresence, m, SPRING } from "../components/Motion";
 const ThemeCtx = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(() => document.documentElement.dataset.theme || "light");
+  const [theme, setThemeState] = useState(() => document.documentElement.dataset.theme || "dark");
   const setTheme = useCallback(t => {
     setThemeState(t);
     document.documentElement.dataset.theme = t;

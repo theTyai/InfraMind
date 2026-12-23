@@ -16,23 +16,36 @@ import {
   Globe,
   Split,
   Network,
-  Waypoints
+  Waypoints,
+  Pause,
+  Play
 } from "lucide-react";
-import { Badge } from "./ui";
+import { Badge, IconButton } from "./ui";
+import { setMotionPaused, useMotionPaused, useReducedMotion } from "../lib/motion";
 
 export function Logo({ to = "/", compact }) {
   return (
     <Link to={to} className="logo" aria-label="InfraMind home">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden>
-        <rect width="32" height="32" rx="8" fill="var(--logo-plate, var(--ink))" />
-        <path className="logo-wire" d="M8 9.5v5c0 6.5 16 1 16 8" fill="none" stroke="var(--signal)" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="8" cy="9" r="4.2" fill="var(--paper)" />
-        <circle cx="24" cy="23" r="4.2" fill="var(--paper)" />
-        <circle cx="8" cy="9" r="1.7" fill="var(--ink)" />
-        <circle cx="24" cy="23" r="1.7" fill="var(--ink)" />
+        <rect width="32" height="32" rx="6" fill="var(--surface-2)" />
+        <path className="logo-wire" d="M8 9.5v5c0 6.5 16 1 16 8" fill="none" stroke="var(--signal)" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="8" cy="9" r="3.4" fill="var(--text)" />
+        <circle cx="24" cy="23" r="3.4" fill="var(--text)" />
       </svg>
       {!compact && <span>InfraMind</span>}
     </Link>
+  );
+}
+
+/** Stops and starts everything that moves by itself. Not shown when the system already asks for less movement. */
+export function MotionButton({ className }) {
+  const paused = useMotionPaused();
+  const calm = useReducedMotion() && !paused;
+  if (calm) return null;
+  return (
+    <IconButton className={className} label={paused ? "Play animations" : "Pause animations"} onClick={() => setMotionPaused(!paused)}>
+      {paused ? <Play /> : <Pause />}
+    </IconButton>
   );
 }
 
@@ -136,7 +149,7 @@ export const KIND_LABEL = {
 export function KindIcon({ kind, size = 14 }) {
   const I = KIND_ICON[kind] || Waypoints;
   return (
-    <span className="kind-icon" style={{ "--face": `var(--f-${kind})`, width: size + 7, height: size + 7 }} aria-hidden>
+    <span className="kind-icon" style={{ width: size + 7, height: size + 7 }} aria-hidden>
       <I width={size} height={size} />
     </span>
   );

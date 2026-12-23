@@ -19,7 +19,7 @@ export function createApp() {
   app.use(cors({ origin: config.CLIENT_ORIGIN.split(",").map(s => s.trim()), credentials: true, exposedHeaders: ["Idempotency-Replayed", "Retry-After"] }));
   // Whole blueprints arrive only when importing or changing a project; everything else is small.
   const small = express.json({ limit: "200kb" }), large = express.json({ limit: "2mb" });
-  app.use((req, res, next) => (/^\/api\/projects\/(import|[^/]+\/changes)\/?$/.test(req.path) ? large : small)(req, res, next));
+  app.use((req, res, next) => (/^\/api\/projects\/(import|[^/]+\/changes|[^/]+\/code\/(?:file|run))\/?$/.test(req.path) ? large : small)(req, res, next));
   app.use(cookieParser());
   app.use("/api", rateLimit({ windowMs: 60_000, limit: config.isTest ? 10_000 : 300, standardHeaders: true, legacyHeaders: false }));
 

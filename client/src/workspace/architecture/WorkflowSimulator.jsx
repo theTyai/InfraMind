@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Workflow as WorkflowIcon, RotateCcw, Play, CheckCircle2, XCircle, AlertTriangle, Undo2 } from "lucide-react";
 import { availableEvents, runScenario, analyzeWorkflow, transitionKey, toMermaidState } from "@inframind/engine";
 import { useWorkspace } from "../WorkspaceContext";
-import { Button, CodeBlock, EmptyState, IconButton } from "../../components/ui";
+import { Button, EmptyState, IconButton } from "../../components/ui";
 import { FlowChart, humanise } from "../../components/flow/FlowChart";
 import { RequestJourney } from "../../components/flow/RequestJourney";
 import { mainRun, useFlowRun } from "../../components/flow/useFlowRun";
 import { cx } from "../../lib/format";
+import { useReducedMotion } from "../../lib/motion";
+import { usePaper } from "../documents/paper";
+import { InCode } from "../documents/InCode";
+import { Implementer } from "./Implementer";
 
 export default function WorkflowSimulator() {
   const { blueprint: bp, selection, select } = useWorkspace();
@@ -45,11 +49,21 @@ export default function WorkflowSimulator() {
 function Simulator({ wf }) {
   const { blueprint: bp, select } = useWorkspace();
   const [results, setResults] = useState(null);
-  const [showCode, setShowCode] = useState(false);
   const run = useFlowRun(wf);
   const { sim, move } = run;
+  usePaper(
+    [
+      { name: `${wf.id.toLowerCase()}.workflow.json`, label: "Definition (JSON)", text: () => JSON.stringify(wf, null, 2) },
+      { name: `${wf.id.toLowerCase()}.mmd`, label: "Diagram (Mermaid)", text: () => toMermaidState(wf) }
+    ],
+    [wf]
+  );
   const analysis = useMemo(() => analyzeWorkflow(wf), [wf]);
   const best = useMemo(() => mainRun(wf), [wf]);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (best && !reduced) run.play(best);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- plays once by itself when a flow is opened
   const lastStep = sim.history[sim.history.length - 1];
   const events = availableEvents(wf, sim.current);
   const nameOf = id => wf.states.find(s => s.id === id)?.name || id;
@@ -103,7 +117,7 @@ function Simulator({ wf }) {
             unreachable={analysis.unreachable}
           />
         </div>
-        <div className={cx("dock", now?.failure ? "failed" : now?.terminal && "finished")} data-theme="dark">
+        <div className={cx("dock", now?.failure ? "failed" : now?.terminal && "finished")}>
           <div className="dock-now">
             <h2 key={sim.current} aria-live="polite">
               {nameOf(sim.current)}
@@ -164,6 +178,12 @@ function Simulator({ wf }) {
             {latest?.action && `${latest.action}. `}
             {behind ? "This request makes it happen." : latest?.event ? "No API request is linked to this step." : "Take a step to see the request that makes it happen."}
           </p>
+          {latest?.guard && (
+            <p className="flow-if">
+              Only if <b>{latest.guard}</b>.
+            </p>
+          )}
+          {behind && <Implementer ep={behind} />}
           {behind && <RequestJourney key={`${behind.id}-${run.script ? "script" : "hand"}`} bp={bp} ep={behind} onPick={id => select(id, { focus: false })} />}
         </section>
         <section>
@@ -180,13 +200,44 @@ function Simulator({ wf }) {
               no={`Unclear next step at: ${analysis.nondeterministic.map(n => nameOf(n.from)).join(", ")}`}
             />
           </ul>
-          <button className="link-btn" onClick={() => setShowCode(s => !s)}>
-            {showCode ? "Hide" : "Show"} Mermaid state diagram
-          </button>
-          {showCode && <CodeBlock title={`${wf.id}.mmd`} lang="mermaid" code={toMermaidState(wf)} maxHeight={260} />}
         </section>
+        <section>
+          <h3>When it does not go as planned</h3>
+          <OtherWays wf={wf} nameOf={nameOf} />
+        </section>
+        <InCode id={wf.id} />
       </div>
     </>
+  );
+}
+
+/** The steps that have a condition, happen by themselves, go back to try again or end badly. */
+function OtherWays({ wf, nameOf }) {
+  const failure = new Set(wf.states.filter(s => s.failure).map(s => s.id));
+  // A step goes back when the state it leads to can lead to where it came from.
+  const reach = (from, seen = new Set()) => {
+    for (const t of wf.transitions) if (t.from === from && !seen.has(t.to)) (seen.add(t.to), reach(t.to, seen));
+    return seen;
+  };
+  const kinds = wf.transitions
+    .map(t => ({
+      t,
+      kind: failure.has(t.to) ? "Fails" : t.from === t.to || reach(t.to).has(t.from) ? "Tries again" : /timeout|expire|timer/i.test(t.event) ? "By itself" : t.guard ? "On a condition" : null
+    }))
+    .filter(x => x.kind);
+  if (!kinds.length) return <p className="muted">Every step simply follows the one before.</p>;
+  return (
+    <ul className="other-ways">
+      {kinds.map(({ t, kind }, i) => (
+        <li key={i} className={kind === "Fails" ? "bad" : undefined}>
+          <span>{kind}</span>
+          <p>
+            <b>{humanise(t.event)}</b> leads from {nameOf(t.from)} to {nameOf(t.to)}
+            {t.guard && `, only if ${t.guard}`}. {t.action && `${t.action}.`}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

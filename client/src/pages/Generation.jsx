@@ -192,7 +192,7 @@ export default function Generation() {
           : "Getting started…";
 
   return (
-    <div className={cx("making", status)} data-theme="dark">
+    <div className={cx("making", status)}>
       <header className="making-top">
         <Logo to="/app" compact />
         <Link to="/app/projects" className="making-back">
