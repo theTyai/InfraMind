@@ -14,7 +14,7 @@ const router = Router();
 
 const limiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: config.isTest ? 1000 : 30,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many attempts. Please wait a few minutes and try again." }
@@ -147,7 +147,6 @@ router.post("/forgot-password", limiter, async (req, res) => {
     await PasswordReset.create({ user: user._id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 30 * 60_000) });
     const link = `${config.APP_URL}/reset-password?token=${token}`;
     if (!config.isProd) console.log(`[auth] Password reset link for ${user.email}: ${link}`);
-    if (config.isTest) res.set("x-test-reset-token", token);
   }
   res.json({ ok: true, message: "If an account exists for that email, a reset link is on its way." });
 });

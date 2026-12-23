@@ -9,7 +9,7 @@ export default [
   {
     files: ["**/*.{js,jsx}"],
     plugins: { react, "react-hooks": hooks },
-    languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.vitest }, parserOptions: { ecmaFeatures: { jsx: true } } },
+    languageOptions: { globals: { ...globals.browser, ...globals.node }, parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: {
       "react/jsx-uses-vars": "error",
       "react/jsx-no-undef": "error",

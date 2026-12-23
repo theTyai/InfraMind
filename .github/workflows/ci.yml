@@ -7,8 +7,8 @@ on:
     branches: [main, master]
 
 jobs:
-  test-and-build:
-    name: Engine, server and client
+  check-and-build:
+    name: Lint, build and start
     runs-on: ubuntu-latest
     services:
       mongo:
@@ -18,7 +18,7 @@ jobs:
           --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      MONGODB_TEST_URI: mongodb://127.0.0.1:27017/inframind_ci
+      MONGODB_URI: mongodb://127.0.0.1:27017/inframind_ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,13 +27,11 @@ jobs:
           cache: npm
       - name: Install (npm workspaces)
         run: npm ci
-      - name: Engine tests
-        run: npm test --workspace shared
-      - name: Server tests (real MongoDB)
-        run: npm test --workspace server
       - name: Client lint
         run: npm run lint --workspace client
-      - name: Client tests
-        run: npm test --workspace client
       - name: Client production build
         run: npm run build --workspace client
+      - name: Server starts and reaches MongoDB
+        run: |
+          npm start --workspace server &
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5000/api/health

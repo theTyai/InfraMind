@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { z } from "zod";
 
 const EnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(["development", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
   CLIENT_ORIGIN: z.string().default("http://localhost:5173"),
   MONGODB_URI: z.string().default("mongodb://127.0.0.1:27017/inframind"),
@@ -43,7 +43,7 @@ if (!jwtSecret || jwtSecret.length < 32) {
     console.error("JWT_SECRET must be set to at least 32 characters in production.");
     process.exit(1);
   }
-  // Development/test only: an ephemeral secret means sessions reset on restart.
+  // Development only: an ephemeral secret means sessions reset on restart.
   jwtSecret = `dev-only-${crypto.randomBytes(32).toString("hex")}`;
   if (env.NODE_ENV === "development") console.warn("[config] JWT_SECRET not set; using an ephemeral development secret.");
 }
@@ -51,7 +51,6 @@ if (!jwtSecret || jwtSecret.length < 32) {
 export const config = {
   ...env,
   isProd: env.NODE_ENV === "production",
-  isTest: env.NODE_ENV === "test",
   jwtSecret,
   aiConfigured: Boolean(env.OPENROUTER_API_KEY),
   models: [...new Set([env.OPENROUTER_MODEL, ...env.OPENROUTER_MODELS.split(",").map(m => m.trim()).filter(Boolean)])]

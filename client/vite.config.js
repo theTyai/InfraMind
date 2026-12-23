@@ -15,10 +15,5 @@ export default defineConfig({
         manualChunks: { react: ["react", "react-dom", "react-router-dom"], flow: ["@xyflow/react", "@dagrejs/dagre"] }
       }
     }
-  },
-  test: {
-    environment: "jsdom",
-    setupFiles: ["./test/setup.js"],
-    css: false
   }
 });

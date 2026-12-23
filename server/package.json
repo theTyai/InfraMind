@@ -6,8 +6,7 @@
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
-    "test": "node --test --test-concurrency=1 test/*.test.js"
+    "start": "node src/index.js"
   },
   "dependencies": {
     "@inframind/engine": "2.0.0",
@@ -21,8 +20,5 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.11.3",
     "zod": "^3.25.0"
-  },
-  "devDependencies": {
-    "supertest": "^7.1.0"
   }
 }

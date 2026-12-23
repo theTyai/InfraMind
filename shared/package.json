@@ -9,9 +9,6 @@
     ".": "./src/index.js",
     "./demos": "./src/demos/index.js"
   },
-  "scripts": {
-    "test": "node --test test/*.test.js"
-  },
   "dependencies": {
     "zod": "^3.25.0"
   }

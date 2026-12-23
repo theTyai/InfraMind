@@ -21,7 +21,7 @@ export function createApp() {
   const small = express.json({ limit: "200kb" }), large = express.json({ limit: "2mb" });
   app.use((req, res, next) => (/^\/api\/projects\/(import|[^/]+\/changes|[^/]+\/code\/(?:file|run))\/?$/.test(req.path) ? large : small)(req, res, next));
   app.use(cookieParser());
-  app.use("/api", rateLimit({ windowMs: 60_000, limit: config.isTest ? 10_000 : 300, standardHeaders: true, legacyHeaders: false }));
+  app.use("/api", rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 
   app.use("/api", sameOriginOnly);
 

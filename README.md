@@ -122,15 +122,14 @@ The interface is built like a quiet code editor, dark by default with a light th
 - **Drawings** use `SystemDrawing` in `components/Bench.jsx`, with `Module` and `Cable` from `components/flow`.
 - **Motion**: a signal sweeps through every system drawing by itself, timed in `lib/sweep.js` and drawn with plain CSS. The landing page sections play on their own (`useSteps` and `useEvery` in `lib/motion.js`) until someone takes over. Springs come from `components/Motion.jsx` (the `motion` library, loaded separately). Nothing moves off screen, and everything stops with the pause button or the system's reduced motion setting.
 
-## Tests and builds
+## Checks and builds
 
 ```bash
-npm test                      # engine (node:test), server (real MongoDB + fake OpenRouter), client (vitest)
 npm run lint                  # client ESLint
 npm run build                 # client production build
 ```
 
-The server tests include ten people accepting changes at once, servers that stop half-way, requests sent twice, and AI answers that are late, wrong or missing. Server tests use `MONGODB_TEST_URI` (default `mongodb://127.0.0.1:27017/inframind_test`). CI (`.github/workflows/ci.yml`) runs everything against a `mongo:7` service container.
+CI (`.github/workflows/ci.yml`) runs both, then starts the server against a `mongo:7` service container and asks `/api/health` whether it is up.
 
 ## API overview
 

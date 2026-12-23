@@ -19,7 +19,7 @@ router.use(requireAuth);
 
 const aiLimiter = rateLimit({
   windowMs: 60 * 60_000,
-  limit: config.isTest ? 1000 : config.GENERATIONS_PER_HOUR,
+  limit: config.GENERATIONS_PER_HOUR,
   keyGenerator: (req) => req.userId,
   standardHeaders: true, legacyHeaders: false,
   message: { error: "You have reached the hourly limit for AI requests. Please try again later." }
