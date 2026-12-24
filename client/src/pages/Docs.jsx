@@ -9,12 +9,12 @@ const SECTIONS = [
       <>
         <p>
           Create an account, press <strong>New blueprint</strong> and describe the application you want to build: who uses it, the core
-          features, expected scale and any constraints. Systemwright runs a nine-stage pipeline (requirement analysis, domain identification,
+          features, expected scale and any constraints. SystemWright runs a nine-stage pipeline (requirement analysis, domain identification,
           component discovery, database modeling, API contract generation, architecture construction, implementation design, consistency validation and blueprint
           compilation) and streams each stage to your screen as it happens.
         </p>
         <p>
-          If a stage fails you see exactly which one and why. Systemwright never substitutes a made-up blueprint when generation fails. You can
+          If a stage fails you see exactly which one and why. SystemWright never substitutes a made-up blueprint when generation fails. You can
           retry from the generation screen.
         </p>
         <p>
@@ -90,7 +90,7 @@ const SECTIONS = [
     title: "Privacy",
     body: (
       <p>
-        Your specifications and blueprints are stored in the Systemwright database and are visible only to your account. Authentication uses
+        Your specifications and blueprints are stored in the SystemWright database and are visible only to your account. Authentication uses
         HttpOnly cookies; tokens are never stored in browser storage. When AI generation is enabled, your specification text is sent to the
         configured model provider (OpenRouter) to generate the blueprint. Deleting your account removes your projects, revisions and
         activity.
@@ -102,7 +102,7 @@ const SECTIONS = [
     title: "Terms",
     body: (
       <p>
-        Systemwright is provided as-is to help you design software systems. Generated blueprints are a starting point. Review them before
+        SystemWright is provided as-is to help you design software systems. Generated blueprints are a starting point. Review them before
         relying on them in production.
       </p>
     )
@@ -127,7 +127,7 @@ const SECTIONS = [
 export default function Docs() {
   const { hash } = useLocation();
   useEffect(() => {
-    document.title = "Systemwright documentation";
+    document.title = "SystemWright documentation";
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
   }, [hash]);
   return (
@@ -140,7 +140,7 @@ export default function Docs() {
         ))}
       </nav>
       <article>
-        <h1 className="display">How to use Systemwright</h1>
+        <h1 className="display">How to use SystemWright</h1>
         {SECTIONS.map(s => (
           <section key={s.id} id={s.id}>
             <h2>{s.title}</h2>

@@ -45,7 +45,7 @@ async function request({ model, messages, jsonMode, signal, maxTokens }) {
         Authorization: `Bearer ${config.OPENROUTER_API_KEY}`,
         "Content-Type": "application/json",
         "HTTP-Referer": config.APP_URL,
-        "X-Title": "Systemwright"
+        "X-Title": "SystemWright"
       },
       body: JSON.stringify(body),
       signal: combined

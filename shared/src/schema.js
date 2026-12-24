@@ -1,7 +1,7 @@
 /**
  * Canonical Blueprint Model (schema version 3).
  *
- * This is the single source of truth for everything Systemwright knows about a
+ * This is the single source of truth for everything SystemWright knows about a
  * system design. The AI pipeline produces it, the compiler validates it, the
  * change engine patches it, revisions store it verbatim in MongoDB and every
  * UI workspace renders it. Nothing in here knows about React or Mongoose.

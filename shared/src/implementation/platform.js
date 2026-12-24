@@ -1005,7 +1005,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const manifest = JSON.parse(readFileSync(path.join(root, ".systemwright/manifest.json"), "utf8"));
 
-/** The same fingerprint Systemwright uses. */
+/** The same fingerprint SystemWright uses. */
 export function fingerprint(text) {
   const s = JSON.stringify(text);
   let a = 0x811c9dc5 | 0, b = 0xcbf29ce4 | 0;
@@ -1033,7 +1033,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   "tools/verify.mjs": `/**
  * Builds the client, starts the server code, runs the tests and writes what
- * really happened to .systemwright/verification.json. Systemwright can read that file
+ * really happened to .systemwright/verification.json. SystemWright can read that file
  * to show which parts are tested. Only files that are unchanged since count.
  */
 import { spawnSync } from "node:child_process";

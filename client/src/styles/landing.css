@@ -295,7 +295,7 @@
 .footer a:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 5px; }
 .footer-name { margin: 76px 0 0; padding: 0 14px; }
 .footer-name svg { display: block; width: 100%; height: auto; overflow: visible; }
-.footer-name text { font-family: var(--font-display); font-size: 196px; font-weight: 700; fill: var(--surface-2); }
+.footer-name path:not(.footer-wire) { fill: var(--surface-2); }
 .footer-wire { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 0.16 1; animation: along 7s linear infinite; }
 @keyframes along { from { stroke-dashoffset: 0.16; } to { stroke-dashoffset: -1; } }
 .footer-end { padding: 22px 0; color: var(--text-3); }

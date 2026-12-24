@@ -100,7 +100,7 @@ export function ChecksView() {
         {run ? (
           <>
             <p>
-              {ownRun ? "Your run" : "Systemwright generated exactly this code, built it and ran its tests"} on {dateTime(run.at)} with Node {run.node.replace(/^v/, "")}. {plural(results("passed"), "test")} passed
+              {ownRun ? "Your run" : "SystemWright generated exactly this code, built it and ran its tests"} on {dateTime(run.at)} with Node {run.node.replace(/^v/, "")}. {plural(results("passed"), "test")} passed
               {results("failed") > 0 && `, ${results("failed")} failed`}
               {results("todo") > 0 && `, and ${results("todo")} are still to write`}. It used made-up answers from outside services, so it says nothing about your own keys or your own server.
             </p>
@@ -138,7 +138,7 @@ export function ChecksView() {
           </>
         ) : (
           <>
-            <p>Nobody has run this code yet, so Systemwright does not claim that it works. Download the project, run these commands, and load the file it writes: .systemwright/verification.json.</p>
+            <p>Nobody has run this code yet, so SystemWright does not claim that it works. Download the project, run these commands, and load the file it writes: .systemwright/verification.json.</p>
             <CodeBlock title="In the project folder" lang="sh" code={"npm install\nnpm run verify"} />
           </>
         )}

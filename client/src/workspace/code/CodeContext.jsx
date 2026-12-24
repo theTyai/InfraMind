@@ -30,7 +30,7 @@ export function CodeProvider({ children }) {
   // An old version is shown as it was generated. Your changes belong to the current one.
   const edits = old ? NOTHING : kept.edits;
   const files = useMemo(() => applyEdits(impl, edits), [impl, edits]);
-  // Without a run of your own, the one Systemwright made of exactly this code still counts.
+  // Without a run of your own, the one SystemWright made of exactly this code still counts.
   const ours = useMemo(() => Object.values(RECORDED).map(r => recordedRun(impl, r)).find(Boolean) || null, [impl]);
   const run = kept.run || ours;
   const standing = useMemo(() => standingOf(impl, files, run), [impl, files, run]);

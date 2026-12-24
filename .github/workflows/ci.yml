@@ -1,4 +1,4 @@
-name: Systemwright CI
+name: SystemWright CI
 
 on:
   push:

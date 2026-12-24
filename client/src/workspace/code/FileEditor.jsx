@@ -61,7 +61,7 @@ export function FileEditor({ file, text: start, onDone }) {
         />
       </div>
       <footer>
-        <p>{conflicts ? "Both versions changed the same lines. Choose between the marked parts and delete the markers." : "Systemwright keeps this text and checks that it reads as code. It runs only on your computer."}</p>
+        <p>{conflicts ? "Both versions changed the same lines. Choose between the marked parts and delete the markers." : "SystemWright keeps this text and checks that it reads as code. It runs only on your computer."}</p>
         <Button size="sm" variant="ghost" onClick={onDone}>
           {dirty ? "Leave without saving" : "Close"}
         </Button>

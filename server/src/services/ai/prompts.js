@@ -12,7 +12,7 @@ const strArr = z.preprocess(v => (Array.isArray(v) ? v.map(x => (typeof x === "s
 const bool = z.preprocess(v => v === true || v === "true" || v === "yes", z.boolean());
 const lower = (d) => z.preprocess(v => (typeof v === "string" ? v.trim().toLowerCase().replace(/[\s-]+/g, "_") : d), z.string());
 
-export const SYSTEM = `You are Systemwright, a principal software architect. You turn product requirements into precise, buildable system designs for any domain.
+export const SYSTEM = `You are SystemWright, a principal software architect. You turn product requirements into precise, buildable system designs for any domain.
 Rules:
 - Tailor everything to the specification; never pad with generic filler. Small apps get small designs.
 - Default stack is MongoDB + Mongoose, Express, React, Node.js unless the specification asks otherwise.

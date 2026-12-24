@@ -1,6 +1,8 @@
-# Systemwright 2.0
+<p align="center"><img src="client/public/logo.svg" alt="SystemWright. Idea, design, build, verify." width="720" /></p>
 
-Systemwright turns a plain-English application description into a **verified engineering blueprint**: architecture topology, MongoDB schema, API contracts, workflows, high-level and low-level design, tests, decisions and a MERN scaffold. You then evolve it in an IDE-style workspace with deterministic change-impact analysis, a compiler with seven validation suites, and an immutable revision history.
+# SystemWright 2.0
+
+SystemWright turns a plain-English application description into a **verified engineering blueprint**: architecture topology, MongoDB schema, API contracts, workflows, high-level and low-level design, tests, decisions and a MERN scaffold. You then evolve it in an IDE-style workspace with deterministic change-impact analysis, a compiler with seven validation suites, and an immutable revision history.
 
 ## Monorepo layout
 
@@ -65,7 +67,7 @@ Inserting revision `head + 1` *is* the save: the unique index on `(project, vers
 
 ## How generation works
 
-`POST /api/projects/:id/generations` starts a detached run with nine real stages: requirement analysis, domain identification, component discovery, database modeling, API contract generation, architecture construction, implementation design, consistency validation and blueprint compilation. Each AI stage is validated with zod, and the model gets a limited number of chances to correct an answer. A busy provider is asked again after a pause. Progress streams over `GET …/generations/:runId/events` (SSE). If a stage fails, the run fails with that stage and message: **Systemwright never substitutes a made-up blueprint.**
+`POST /api/projects/:id/generations` starts a detached run with nine real stages: requirement analysis, domain identification, component discovery, database modeling, API contract generation, architecture construction, implementation design, consistency validation and blueprint compilation. Each AI stage is validated with zod, and the model gets a limited number of chances to correct an answer. A busy provider is asked again after a pause. Progress streams over `GET …/generations/:runId/events` (SSE). If a stage fails, the run fails with that stage and message: **SystemWright never substitutes a made-up blueprint.**
 
 Every finished stage is saved. A failed or stopped run can be continued from there, and a run whose server stopped is picked up by the next one, without paying for finished stages again. Tokens and cost are recorded per stage.
 
@@ -108,7 +110,7 @@ Every document can be read or seen as its source, exported and printed.
 
 `buildImplementation(blueprint)` in `shared/src/implementation` writes a working Express and React project from the blueprint. The same blueprint always gives the same files.
 
-- **Status**: a file is only called "Build verified" or "Tests passed" when a recorded run covers exactly that file and what it imports. Run `npm run verify` in a downloaded project and load `.systemwright/verification.json` on the Checks page. Systemwright never runs generated code on its server.
+- **Status**: a file is only called "Build verified" or "Tests passed" when a recorded run covers exactly that file and what it imports. Run `npm run verify` in a downloaded project and load `.systemwright/verification.json` on the Checks page. SystemWright never runs generated code on its server.
 - **Open decisions**: where the blueprint leaves something open, the code has a careful stand-in and the page lists it. The AI can suggest one function at a time, which is checked before you see it.
 - **Your changes** are stored apart from the blueprint and are never written over. When a new version changes the same file, both are kept and you put them together.
 

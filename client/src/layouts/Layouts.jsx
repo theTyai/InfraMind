@@ -18,6 +18,7 @@ import {
   Menu
 } from "lucide-react";
 import { Logo, MotionButton } from "../components/common";
+import { NAME } from "../components/Logo";
 import { Button, Dropdown, IconButton, Spinner } from "../components/ui";
 import { useAuth, useTheme } from "../context/AppContext";
 import { useCommandPalette } from "../components/CommandPalette";
@@ -107,14 +108,12 @@ function Footer() {
         </nav>
       </div>
       <div className="footer-name" aria-hidden>
-        <svg viewBox="0 0 1200 176" preserveAspectRatio="xMidYMax meet">
+        <svg viewBox="0 0 1200 196" preserveAspectRatio="xMidYMax meet">
           <path className="footer-wire" pathLength="1" d="M-20 40C180 210 330 -40 560 84S960 210 1220 30" />
-          <text x="600" y="172" textAnchor="middle" textLength="1160" lengthAdjust="spacingAndGlyphs">
-            Systemwright
-          </text>
+          <path transform="translate(20 14) scale(1.786)" d={`${NAME.system}${NAME.wright}`} />
         </svg>
       </div>
-      <div className="container footer-end">© {new Date().getFullYear()} Systemwright</div>
+      <div className="container footer-end">© {new Date().getFullYear()} SystemWright</div>
     </footer>
   );
 }
@@ -127,7 +126,7 @@ export function AuthLayout({ children }) {
   return (
     <div className="auth">
       <aside className="auth-brand bench-surface">
-        <Logo />
+        <Logo large />
         <SystemDrawing bp={DEMO} mode="LR" plot traffic />
         <div>
           <h2 className="display">See how it fits before you build it.</h2>

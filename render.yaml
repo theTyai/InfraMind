@@ -1,4 +1,4 @@
-# Render Blueprint for Systemwright API (@systemwright/server + @systemwright/engine)
+# Render Blueprint for SystemWright API (@systemwright/server + @systemwright/engine)
 # Deploy from the repository root (do NOT set Root Directory to "server"),
 # because @systemwright/server depends on the local workspace package in shared/.
 services:

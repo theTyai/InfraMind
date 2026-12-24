@@ -31,7 +31,7 @@ export async function api(path, opts = {}) {
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
-    throw new ApiError(0, "Cannot reach the Systemwright server. Check that the API is running.");
+    throw new ApiError(0, "Cannot reach the SystemWright server. Check that the API is running.");
   }
   if (res.status === 401 && retry && !path.startsWith("/api/auth/")) {
     if (await refreshSession()) return api(path, { ...opts, retry: false });

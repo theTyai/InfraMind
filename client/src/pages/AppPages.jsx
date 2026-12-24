@@ -236,7 +236,7 @@ export function ProjectList({ limit = 50, title = "Projects", showArchivedToggle
           <EmptyState
             icon={<FilePlus2 />}
             title="No projects yet"
-            body="Describe an app and Systemwright will draw its blueprint, or copy a finished one."
+            body="Describe an app and SystemWright will draw its blueprint, or copy a finished one."
             action={
               <div className="row">
                 <Button variant="primary" icon={<Plus />} onClick={() => nav("/app/new")}>

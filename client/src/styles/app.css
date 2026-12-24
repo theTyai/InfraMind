@@ -1,8 +1,14 @@
-.logo { display: inline-flex; align-items: center; gap: 11px; color: inherit; font-family: var(--font-display); font-size: 17px; letter-spacing: -0.02em; }
-.logo:hover { color: inherit; }
-.logo-wire { stroke-dasharray: 30; transition: stroke-dashoffset 500ms var(--ease); }
-.logo:hover .logo-wire { animation: rewire 700ms var(--ease); }
-@keyframes rewire { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.logo { --logo-a: #22d3ff; --logo-b: #4b8cff; --logo-c: #a45cff; display: inline-flex; align-items: center; gap: 10px; color: var(--text); }
+[data-theme="light"] .logo { --logo-a: #0084c7; --logo-b: #2f63e0; --logo-c: #7c3aed; }
+.logo:hover { color: var(--text); }
+.logo-mark { flex: none; }
+.wordmark { height: 24px; width: auto; }
+.sidebar .wordmark { height: 21px; }
+.logo.large { gap: 15px; }
+.logo.large .wordmark { height: 40px; }
+.logo-top, .logo-low { transition: transform 320ms var(--ease); }
+.logo:hover .logo-top { transform: translate(26px, -26px); }
+.logo:hover .logo-low { transform: translate(-26px, 26px); }
 .kind-icon { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); }
 
 /* ── Public pages ────────────────────────────────────────────────────────── */
@@ -193,7 +199,7 @@
   .table .hide-sm { display: none; }
 }
 @media (max-width: 560px) {
-  .public-nav .logo span { display: none; }
+  .public-nav .wordmark { display: none; }
   .demo-shelf { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 821px) { .nav-shade { display: none; } }

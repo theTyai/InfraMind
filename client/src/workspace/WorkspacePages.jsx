@@ -74,7 +74,7 @@ export function DemoWorkspacePage() {
   const route = useRouteWorkspace();
   const demo = getDemo(slug);
   useEffect(() => {
-    if (demo) document.title = `${demo.blueprint.project.name}, Systemwright demo`;
+    if (demo) document.title = `${demo.blueprint.project.name}, SystemWright demo`;
   }, [demo]);
   if (!demo) {
     return (
@@ -130,7 +130,7 @@ export function ProjectWorkspacePage() {
     load();
   }, [load]);
   useEffect(() => {
-    if (state) document.title = `${state.project.name}, Systemwright`;
+    if (state) document.title = `${state.project.name}, SystemWright`;
   }, [state]);
   useEffect(() => {
     if (!v || !state?.revision || v === state.revision.version) {
